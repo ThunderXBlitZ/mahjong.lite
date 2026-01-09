@@ -1,0 +1,2967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mahjong Spirits - A Roguelike</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --neon-pink: #ff2a6d;
+            --neon-cyan: #05d9e8;
+            --neon-purple: #d300c5;
+            --neon-green: #39ff14;
+            --neon-gold: #ffd700;
+            --neon-orange: #ff6b35;
+            --dark-bg: #0a0a0f;
+            --card-bg: rgba(20, 20, 35, 0.9);
+        }
+
+        body {
+            background: var(--dark-bg);
+            min-height: 100vh;
+            font-family: 'Rajdhani', 'Segoe UI', sans-serif;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        /* Animated Background */
+        .bg-animation {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background:
+                radial-gradient(ellipse at 20% 80%, rgba(255, 42, 109, 0.15) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, rgba(5, 217, 232, 0.15) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 50%, rgba(211, 0, 197, 0.1) 0%, transparent 60%),
+                linear-gradient(180deg, #0a0a0f 0%, #1a1a2e 50%, #0f0f1a 100%);
+            animation: bgPulse 8s ease-in-out infinite;
+        }
+
+        .bg-animation::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+            opacity: 0.03;
+            pointer-events: none;
+        }
+
+        @keyframes bgPulse {
+            0%, 100% { filter: hue-rotate(0deg) brightness(1); }
+            50% { filter: hue-rotate(15deg) brightness(1.1); }
+        }
+
+        /* Floating Particles Container */
+        #particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: floatParticle linear infinite;
+        }
+
+        @keyframes floatParticle {
+            0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(-100px) rotate(720deg); opacity: 0; }
+        }
+
+        .game-container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Screen Shake */
+        .screen-shake {
+            animation: screenShake 0.4s ease-out;
+        }
+
+        @keyframes screenShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px) rotate(-0.5deg); }
+            40% { transform: translateX(8px) rotate(0.5deg); }
+            60% { transform: translateX(-5px) rotate(-0.3deg); }
+            80% { transform: translateX(5px) rotate(0.3deg); }
+        }
+
+        /* Top Bar */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 25px;
+            background: var(--card-bg);
+            border-radius: 15px;
+            margin-bottom: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow:
+                0 4px 30px rgba(0, 0, 0, 0.5),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .level-info {
+            display: flex;
+            gap: 30px;
+            align-items: center;
+        }
+
+        .level-badge {
+            background: linear-gradient(135deg, var(--neon-pink), var(--neon-purple));
+            padding: 10px 25px;
+            border-radius: 25px;
+            font-weight: 700;
+            font-size: 1.1em;
+            font-family: 'Orbitron', sans-serif;
+            box-shadow:
+                0 0 20px rgba(255, 42, 109, 0.5),
+                0 0 40px rgba(255, 42, 109, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+            animation: badgePulse 2s ease-in-out infinite;
+        }
+
+        @keyframes badgePulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(255, 42, 109, 0.5), 0 0 40px rgba(255, 42, 109, 0.3); }
+            50% { box-shadow: 0 0 30px rgba(255, 42, 109, 0.7), 0 0 60px rgba(255, 42, 109, 0.5); }
+        }
+
+        .score-display {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .score-label {
+            font-size: 0.75em;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .score-value {
+            font-size: 2.2em;
+            font-weight: 900;
+            font-family: 'Orbitron', sans-serif;
+            background: linear-gradient(135deg, var(--neon-green), var(--neon-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 0 10px rgba(57, 255, 20, 0.5));
+            animation: scoreGlow 1.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes scoreGlow {
+            from { filter: drop-shadow(0 0 10px rgba(57, 255, 20, 0.5)); }
+            to { filter: drop-shadow(0 0 20px rgba(57, 255, 20, 0.8)); }
+        }
+
+        .target-display {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .target-value {
+            font-size: 2.2em;
+            font-weight: 900;
+            font-family: 'Orbitron', sans-serif;
+            background: linear-gradient(135deg, var(--neon-gold), var(--neon-orange));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 0 10px rgba(255, 215, 0, 0.5));
+        }
+
+        .resources {
+            display: flex;
+            gap: 15px;
+        }
+
+        .resource {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05));
+            padding: 10px 18px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .resource:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .resource-icon {
+            font-size: 1.3em;
+            filter: drop-shadow(0 0 5px currentColor);
+        }
+
+        /* Main Game Area */
+        .main-area {
+            display: flex;
+            flex: 1;
+            gap: 15px;
+            overflow: hidden;
+        }
+
+        /* Spirits Panel */
+        .spirits-panel {
+            width: 210px;
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+        }
+
+        .panel-title {
+            font-size: 1.2em;
+            font-weight: 700;
+            margin-bottom: 12px;
+            font-family: 'Orbitron', sans-serif;
+            background: linear-gradient(135deg, var(--neon-purple), var(--neon-pink));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+
+        .spirits-list {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .spirit-card {
+            background: linear-gradient(135deg, rgba(76, 29, 149, 0.8), rgba(91, 33, 182, 0.8));
+            border-radius: 12px;
+            padding: 12px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 2px solid transparent;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .spirit-card::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.1), transparent);
+            transform: rotate(45deg);
+            transition: all 0.5s;
+            opacity: 0;
+        }
+
+        .spirit-card:hover {
+            transform: scale(1.05) translateY(-2px);
+            border-color: var(--neon-purple);
+            box-shadow: 0 0 25px rgba(167, 139, 250, 0.4);
+        }
+
+        .spirit-card:hover::before {
+            opacity: 1;
+            animation: shimmer 1.5s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) rotate(45deg); }
+        }
+
+        .spirit-name {
+            font-weight: 700;
+            font-size: 0.95em;
+            margin-bottom: 5px;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+        }
+
+        .spirit-effect {
+            font-size: 0.8em;
+            color: #c4b5fd;
+            line-height: 1.4;
+        }
+
+        .spirit-rarity-common { border-left: 4px solid #9ca3af; box-shadow: inset 3px 0 10px rgba(156, 163, 175, 0.2); }
+        .spirit-rarity-uncommon { border-left: 4px solid var(--neon-green); box-shadow: inset 3px 0 10px rgba(57, 255, 20, 0.2); }
+        .spirit-rarity-rare { border-left: 4px solid var(--neon-cyan); box-shadow: inset 3px 0 10px rgba(5, 217, 232, 0.2); }
+        .spirit-rarity-legendary { border-left: 4px solid var(--neon-gold); box-shadow: inset 3px 0 10px rgba(255, 215, 0, 0.2); animation: legendaryPulse 2s infinite; }
+
+        @keyframes legendaryPulse {
+            0%, 100% { box-shadow: inset 3px 0 10px rgba(255, 215, 0, 0.2), 0 0 10px rgba(255, 215, 0, 0.1); }
+            50% { box-shadow: inset 3px 0 15px rgba(255, 215, 0, 0.4), 0 0 20px rgba(255, 215, 0, 0.3); }
+        }
+
+        /* Play Area */
+        .play-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* Scoring Animation Area */
+        .score-animation-area {
+            height: 130px;
+            background: var(--card-bg);
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .score-animation-area::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent);
+            animation: areaSweep 3s infinite;
+        }
+
+        @keyframes areaSweep {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        .played-tiles {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .score-popup {
+            position: absolute;
+            font-size: 4em;
+            font-weight: 900;
+            font-family: 'Orbitron', sans-serif;
+            background: linear-gradient(135deg, var(--neon-green), var(--neon-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 0 30px rgba(57, 255, 20, 0.8));
+            animation: scorePopup 1.5s ease-out forwards;
+            opacity: 0;
+            z-index: 100;
+        }
+
+        @keyframes scorePopup {
+            0% { opacity: 0; transform: scale(0.5) translateY(20px); }
+            20% { opacity: 1; transform: scale(1.3) translateY(0); }
+            40% { transform: scale(1); }
+            100% { opacity: 0; transform: translateY(-50px) scale(1.1); }
+        }
+
+        .combo-text {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 1.5em;
+            font-weight: 700;
+            font-family: 'Orbitron', sans-serif;
+            background: linear-gradient(135deg, var(--neon-gold), var(--neon-orange));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: none;
+            filter: drop-shadow(0 0 10px rgba(255, 215, 0, 0.5));
+        }
+
+        .mult-text {
+            position: absolute;
+            bottom: 15px;
+            right: 25px;
+            font-size: 1.3em;
+            font-weight: 700;
+            font-family: 'Orbitron', sans-serif;
+            background: linear-gradient(135deg, var(--neon-pink), var(--neon-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* Hand Area */
+        .hand-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 25px;
+        }
+
+        .hand-label {
+            font-size: 1.1em;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            font-weight: 600;
+        }
+
+        .hand-tiles {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 100%;
+            perspective: 1000px;
+        }
+
+        .tile {
+            width: 55px;
+            height: 75px;
+            background: linear-gradient(145deg, #ffffff 0%, #f0f0f5 50%, #e8e8f0 100%);
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: none;
+            box-shadow:
+                0 4px 8px rgba(0, 0, 0, 0.3),
+                0 8px 16px rgba(0, 0, 0, 0.2),
+                inset 0 2px 0 rgba(255, 255, 255, 0.8),
+                inset 0 -2px 0 rgba(0, 0, 0, 0.1);
+            position: relative;
+            user-select: none;
+            transform-style: preserve-3d;
+        }
+
+        .tile::before {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            right: 3px;
+            bottom: 3px;
+            background: linear-gradient(145deg, rgba(255,255,255,0.9) 0%, rgba(240,240,245,0.7) 100%);
+            border-radius: 7px;
+            z-index: 0;
+        }
+
+        .tile::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border-radius: 10px;
+            background: linear-gradient(135deg, transparent 40%, rgba(255,255,255,0.4) 50%, transparent 60%);
+            pointer-events: none;
+        }
+
+        .tile > * {
+            position: relative;
+            z-index: 1;
+        }
+
+        .tile:hover {
+            transform: translateY(-12px) rotateX(5deg) scale(1.05);
+            box-shadow:
+                0 15px 30px rgba(0, 0, 0, 0.4),
+                0 20px 40px rgba(0, 0, 0, 0.2),
+                0 0 30px rgba(5, 217, 232, 0.3),
+                inset 0 2px 0 rgba(255, 255, 255, 0.8);
+        }
+
+        .tile.selected {
+            transform: translateY(-20px) rotateX(5deg) scale(1.08);
+            box-shadow:
+                0 20px 40px rgba(0, 0, 0, 0.4),
+                0 0 40px rgba(57, 255, 20, 0.6),
+                0 0 60px rgba(57, 255, 20, 0.4),
+                0 0 80px rgba(57, 255, 20, 0.2);
+            animation: selectedPulse 1s ease-in-out infinite;
+        }
+
+        @keyframes selectedPulse {
+            0%, 100% { box-shadow: 0 20px 40px rgba(0,0,0,0.4), 0 0 40px rgba(57,255,20,0.6), 0 0 60px rgba(57,255,20,0.4); }
+            50% { box-shadow: 0 20px 40px rgba(0,0,0,0.4), 0 0 50px rgba(57,255,20,0.8), 0 0 80px rgba(57,255,20,0.5); }
+        }
+
+        .tile.enhanced {
+            background: linear-gradient(145deg, #fff9e6 0%, #ffe066 50%, #ffd700 100%);
+            animation: enhancedShine 2s ease-in-out infinite;
+        }
+
+        @keyframes enhancedShine {
+            0%, 100% { filter: brightness(1); }
+            50% { filter: brightness(1.2); }
+        }
+
+        .tile-suit {
+            font-size: 0.65em;
+            color: #888;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .tile-value {
+            font-size: 1.6em;
+            font-weight: 900;
+            font-family: 'Orbitron', sans-serif;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+        }
+
+        .tile-dots {
+            color: #2563eb;
+            text-shadow: 0 0 10px rgba(37, 99, 235, 0.5);
+        }
+        .tile-bamboo {
+            color: #16a34a;
+            text-shadow: 0 0 10px rgba(22, 163, 74, 0.5);
+        }
+        .tile-chars {
+            color: #dc2626;
+            text-shadow: 0 0 10px rgba(220, 38, 38, 0.5);
+        }
+        .tile-wind {
+            color: #7c3aed;
+            text-shadow: 0 0 10px rgba(124, 58, 237, 0.5);
+        }
+        .tile-dragon {
+            color: #ea580c;
+            text-shadow: 0 0 10px rgba(234, 88, 12, 0.5);
+        }
+
+        .tile-symbol {
+            font-size: 1.6em;
+        }
+
+        /* Tile entrance animation */
+        .tile.tile-enter {
+            animation: tileEnter 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes tileEnter {
+            0% { opacity: 0; transform: translateY(-30px) rotateX(-20deg) scale(0.8); }
+            100% { opacity: 1; transform: translateY(0) rotateX(0) scale(1); }
+        }
+
+        /* Action Buttons */
+        .action-area {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .action-btn {
+            padding: 15px 40px;
+            font-size: 1.15em;
+            font-weight: 700;
+            font-family: 'Orbitron', sans-serif;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .action-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s;
+        }
+
+        .action-btn:hover::before {
+            left: 100%;
+        }
+
+        .btn-play {
+            background: linear-gradient(135deg, var(--neon-green), #00d26a);
+            color: #000;
+            box-shadow:
+                0 4px 20px rgba(57, 255, 20, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-play:hover:not(:disabled) {
+            transform: scale(1.08) translateY(-3px);
+            box-shadow:
+                0 8px 35px rgba(57, 255, 20, 0.6),
+                0 0 50px rgba(57, 255, 20, 0.4);
+        }
+
+        .btn-play:active:not(:disabled) {
+            transform: scale(1.02);
+        }
+
+        .btn-discard {
+            background: linear-gradient(135deg, var(--neon-pink), #ff0055);
+            color: #fff;
+            box-shadow:
+                0 4px 20px rgba(255, 42, 109, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-discard:hover:not(:disabled) {
+            transform: scale(1.08) translateY(-3px);
+            box-shadow:
+                0 8px 35px rgba(255, 42, 109, 0.6),
+                0 0 50px rgba(255, 42, 109, 0.4);
+        }
+
+        .btn-sort {
+            background: linear-gradient(135deg, var(--neon-cyan), #00b4d8);
+            color: #000;
+            box-shadow:
+                0 4px 20px rgba(5, 217, 232, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-sort:hover {
+            transform: scale(1.08) translateY(-3px);
+            box-shadow:
+                0 8px 35px rgba(5, 217, 232, 0.6),
+                0 0 50px rgba(5, 217, 232, 0.4);
+        }
+
+        .action-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            filter: grayscale(50%);
+        }
+
+        .action-btn .counter {
+            font-size: 0.8em;
+            opacity: 0.9;
+        }
+
+        /* Info Panel */
+        .info-panel {
+            width: 230px;
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+        }
+
+        .hand-types {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .hand-type {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 12px;
+            border-radius: 8px;
+            margin-bottom: 6px;
+            background: linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.2s ease;
+        }
+
+        .hand-type:hover {
+            background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05));
+            transform: translateX(5px);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .hand-type-name {
+            font-size: 0.9em;
+            font-weight: 600;
+        }
+
+        .hand-type-score {
+            font-size: 0.9em;
+            font-weight: 700;
+            color: var(--neon-green);
+            text-shadow: 0 0 5px rgba(57, 255, 20, 0.3);
+        }
+
+        .hand-type-mult {
+            font-size: 0.9em;
+            font-weight: 700;
+            color: var(--neon-pink);
+            text-shadow: 0 0 5px rgba(255, 42, 109, 0.3);
+        }
+
+        /* Shop Overlay */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(5, 5, 15, 0.95);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+        }
+
+        .overlay.active {
+            display: flex;
+            animation: overlayFadeIn 0.3s ease-out;
+        }
+
+        @keyframes overlayFadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .shop-container {
+            background: linear-gradient(145deg, rgba(30, 30, 60, 0.95), rgba(45, 45, 90, 0.95));
+            border-radius: 25px;
+            padding: 35px;
+            max-width: 950px;
+            width: 90%;
+            border: 2px solid rgba(167, 139, 250, 0.3);
+            box-shadow:
+                0 0 60px rgba(167, 139, 250, 0.2),
+                0 20px 60px rgba(0, 0, 0, 0.5),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            animation: shopEnter 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes shopEnter {
+            from { opacity: 0; transform: scale(0.9) translateY(20px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .shop-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .shop-title {
+            font-size: 2.2em;
+            font-weight: 900;
+            font-family: 'Orbitron', sans-serif;
+            background: linear-gradient(135deg, var(--neon-purple), var(--neon-pink));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 0 15px rgba(167, 139, 250, 0.5));
+        }
+
+        .shop-gold {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 1.6em;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--neon-gold), var(--neon-orange));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 0 10px rgba(255, 215, 0, 0.5));
+        }
+
+        .shop-items {
+            display: flex;
+            gap: 25px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        .shop-item {
+            width: 175px;
+            background: linear-gradient(145deg, rgba(0, 0, 0, 0.4), rgba(20, 20, 40, 0.4));
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .shop-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+            transition: left 0.5s;
+        }
+
+        .shop-item:hover:not(.sold)::before {
+            left: 100%;
+        }
+
+        .shop-item:hover:not(.sold) {
+            transform: translateY(-8px) scale(1.03);
+            border-color: var(--neon-purple);
+            box-shadow:
+                0 15px 40px rgba(0, 0, 0, 0.4),
+                0 0 30px rgba(167, 139, 250, 0.3);
+        }
+
+        .shop-item.sold {
+            opacity: 0.3;
+            cursor: not-allowed;
+            filter: grayscale(70%);
+        }
+
+        .shop-item-icon {
+            font-size: 3em;
+            margin-bottom: 12px;
+            filter: drop-shadow(0 0 10px currentColor);
+        }
+
+        .shop-item-name {
+            font-weight: 700;
+            font-size: 1.05em;
+            margin-bottom: 8px;
+        }
+
+        .shop-item-desc {
+            font-size: 0.85em;
+            color: #a0a0a0;
+            margin-bottom: 12px;
+            line-height: 1.4;
+        }
+
+        .shop-item-price {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            font-size: 1.1em;
+            background: linear-gradient(135deg, var(--neon-gold), var(--neon-orange));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .shop-actions {
+            display: flex;
+            justify-content: center;
+            gap: 25px;
+        }
+
+        .shop-btn {
+            padding: 14px 45px;
+            font-size: 1.15em;
+            font-weight: 700;
+            font-family: 'Orbitron', sans-serif;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-continue {
+            background: linear-gradient(135deg, var(--neon-green), #00d26a);
+            color: #000;
+            box-shadow: 0 4px 25px rgba(57, 255, 20, 0.4);
+        }
+
+        .btn-continue:hover {
+            transform: scale(1.08) translateY(-2px);
+            box-shadow: 0 8px 40px rgba(57, 255, 20, 0.6);
+        }
+
+        .btn-reroll {
+            background: linear-gradient(135deg, var(--neon-cyan), #00b4d8);
+            color: #000;
+            box-shadow: 0 4px 25px rgba(5, 217, 232, 0.4);
+        }
+
+        .btn-reroll:hover {
+            transform: scale(1.08) translateY(-2px);
+            box-shadow: 0 8px 40px rgba(5, 217, 232, 0.6);
+        }
+
+        /* Game Over / Win Screen */
+        .result-container {
+            background: linear-gradient(145deg, rgba(30, 30, 60, 0.95), rgba(45, 45, 90, 0.95));
+            border-radius: 25px;
+            padding: 50px 70px;
+            text-align: center;
+            border: 2px solid rgba(167, 139, 250, 0.3);
+            box-shadow:
+                0 0 60px rgba(167, 139, 250, 0.2),
+                0 20px 60px rgba(0, 0, 0, 0.5);
+            animation: resultEnter 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes resultEnter {
+            from { opacity: 0; transform: scale(0.8) rotate(-5deg); }
+            to { opacity: 1; transform: scale(1) rotate(0); }
+        }
+
+        .result-title {
+            font-size: 4em;
+            font-weight: 900;
+            font-family: 'Orbitron', sans-serif;
+            margin-bottom: 25px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+        }
+
+        .result-title.win {
+            background: linear-gradient(135deg, var(--neon-green), var(--neon-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 0 30px rgba(57, 255, 20, 0.6));
+            animation: winPulse 1s ease-in-out infinite alternate;
+        }
+
+        @keyframes winPulse {
+            from { filter: drop-shadow(0 0 30px rgba(57, 255, 20, 0.6)); }
+            to { filter: drop-shadow(0 0 50px rgba(57, 255, 20, 0.9)); }
+        }
+
+        .result-title.lose {
+            background: linear-gradient(135deg, var(--neon-pink), var(--neon-orange));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 0 20px rgba(255, 42, 109, 0.5));
+        }
+
+        .result-stats {
+            margin-bottom: 35px;
+        }
+
+        .result-stat {
+            font-size: 1.3em;
+            margin: 12px 0;
+            color: #888;
+        }
+
+        .result-stat span {
+            color: #fff;
+            font-weight: 700;
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* Start Screen */
+        .start-container {
+            text-align: center;
+            animation: startEnter 0.6s ease-out;
+        }
+
+        @keyframes startEnter {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .game-logo {
+            font-size: 5em;
+            font-weight: 900;
+            font-family: 'Orbitron', sans-serif;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, var(--neon-purple), var(--neon-pink), var(--neon-cyan));
+            background-size: 200% 200%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: logoShift 4s ease-in-out infinite;
+            filter: drop-shadow(0 0 30px rgba(211, 0, 197, 0.5));
+            letter-spacing: 3px;
+        }
+
+        @keyframes logoShift {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        .game-subtitle {
+            font-size: 1.5em;
+            color: #666;
+            margin-bottom: 45px;
+            text-transform: uppercase;
+            letter-spacing: 8px;
+            font-weight: 600;
+        }
+
+        .start-btn {
+            padding: 18px 60px;
+            font-size: 1.4em;
+            font-weight: 700;
+            font-family: 'Orbitron', sans-serif;
+            background: linear-gradient(135deg, var(--neon-pink), var(--neon-purple));
+            color: white;
+            border: none;
+            border-radius: 35px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            box-shadow:
+                0 0 30px rgba(255, 42, 109, 0.4),
+                0 10px 40px rgba(0, 0, 0, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .start-btn::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.1), transparent);
+            transform: rotate(45deg);
+            animation: btnShine 3s infinite;
+        }
+
+        @keyframes btnShine {
+            0% { transform: translateX(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) rotate(45deg); }
+        }
+
+        .start-btn:hover {
+            transform: scale(1.1) translateY(-5px);
+            box-shadow:
+                0 0 50px rgba(255, 42, 109, 0.6),
+                0 0 80px rgba(255, 42, 109, 0.4),
+                0 15px 50px rgba(0, 0, 0, 0.4);
+        }
+
+        .instructions {
+            margin-top: 45px;
+            text-align: left;
+            max-width: 550px;
+            margin-left: auto;
+            margin-right: auto;
+            background: linear-gradient(145deg, rgba(20, 20, 35, 0.8), rgba(30, 30, 50, 0.8));
+            padding: 25px 30px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .instructions h3 {
+            margin-bottom: 18px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2em;
+            background: linear-gradient(135deg, var(--neon-purple), var(--neon-pink));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .instructions p {
+            margin: 10px 0;
+            color: #a0a0a0;
+            font-size: 0.95em;
+            line-height: 1.5;
+        }
+
+        /* Shake Animation */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .shake {
+            animation: shake 0.3s ease-in-out;
+        }
+
+        /* Glow effect for combos */
+        .glow {
+            animation: glow 0.5s ease-in-out;
+        }
+
+        @keyframes glow {
+            0%, 100% { box-shadow: 0 0 5px rgba(74, 222, 128, 0.3); }
+            50% { box-shadow: 0 0 30px rgba(74, 222, 128, 0.8); }
+        }
+
+        /* Progress Bar */
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 8px;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--neon-green), var(--neon-cyan), var(--neon-green));
+            background-size: 200% 100%;
+            animation: progressShine 2s linear infinite;
+            transition: width 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 0 15px rgba(57, 255, 20, 0.6);
+            border-radius: 4px;
+        }
+
+        @keyframes progressShine {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        /* Tutorial Styles */
+        .tutorial-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 900;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .tutorial-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .tutorial-highlight {
+            position: relative;
+            z-index: 950 !important;
+            animation: tutorialPulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes tutorialPulse {
+            0%, 100% { box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.4); }
+            50% { box-shadow: 0 0 0 8px rgba(251, 191, 36, 0.6); }
+        }
+
+        .tutorial-box {
+            position: fixed;
+            background: linear-gradient(135deg, #1e1e3f, #2d2d5a);
+            border: 3px solid #fbbf24;
+            border-radius: 15px;
+            padding: 25px;
+            max-width: 400px;
+            z-index: 1000;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+
+        .tutorial-title {
+            font-size: 1.4em;
+            font-weight: bold;
+            color: #fbbf24;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .tutorial-step {
+            font-size: 0.8em;
+            color: #888;
+            margin-bottom: 5px;
+        }
+
+        .tutorial-content {
+            color: #e0e0e0;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+
+        .tutorial-content strong {
+            color: #4ade80;
+        }
+
+        .tutorial-content em {
+            color: #f87171;
+            font-style: normal;
+        }
+
+        .tutorial-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .tutorial-btn {
+            padding: 10px 25px;
+            font-size: 1em;
+            font-weight: bold;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tutorial-btn-next {
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            color: #1a1a2e;
+        }
+
+        .tutorial-btn-skip {
+            background: rgba(255,255,255,0.1);
+            color: #888;
+        }
+
+        .tutorial-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .tutorial-arrow {
+            position: absolute;
+            width: 0;
+            height: 0;
+        }
+
+        .tutorial-arrow.up {
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-bottom: 15px solid #fbbf24;
+            top: -15px;
+        }
+
+        .tutorial-arrow.down {
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 15px solid #fbbf24;
+            bottom: -15px;
+        }
+
+        .tutorial-arrow.left {
+            border-top: 15px solid transparent;
+            border-bottom: 15px solid transparent;
+            border-right: 15px solid #fbbf24;
+            left: -15px;
+        }
+
+        .tutorial-arrow.right {
+            border-top: 15px solid transparent;
+            border-bottom: 15px solid transparent;
+            border-left: 15px solid #fbbf24;
+            right: -15px;
+        }
+
+        .tutorial-indicator {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 15px;
+        }
+
+        .tutorial-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.3);
+        }
+
+        .tutorial-dot.active {
+            background: #fbbf24;
+        }
+
+        .tutorial-dot.completed {
+            background: #4ade80;
+        }
+
+        .start-buttons {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .tutorial-start-btn {
+            padding: 18px 50px;
+            font-size: 1.3em;
+            font-weight: 700;
+            font-family: 'Orbitron', sans-serif;
+            background: linear-gradient(135deg, var(--neon-gold), var(--neon-orange));
+            color: #1a1a2e;
+            border: none;
+            border-radius: 35px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            box-shadow:
+                0 0 30px rgba(255, 215, 0, 0.4),
+                0 10px 40px rgba(0, 0, 0, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .tutorial-start-btn::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.2), transparent);
+            transform: rotate(45deg);
+            animation: btnShine 3s infinite;
+        }
+
+        .tutorial-start-btn:hover {
+            transform: scale(1.1) translateY(-5px);
+            box-shadow:
+                0 0 50px rgba(255, 215, 0, 0.6),
+                0 0 80px rgba(255, 215, 0, 0.4),
+                0 15px 50px rgba(0, 0, 0, 0.4);
+        }
+
+        .tile.tutorial-target {
+            animation: tileTargetPulse 1s ease-in-out infinite;
+        }
+
+        @keyframes tileTargetPulse {
+            0%, 100% { box-shadow: 0 0 10px 3px rgba(251, 191, 36, 0.5); }
+            50% { box-shadow: 0 0 20px 6px rgba(251, 191, 36, 0.8); }
+        }
+
+        .tutorial-waiting {
+            font-size: 0.9em;
+            color: #fbbf24;
+            margin-top: 10px;
+            padding: 10px;
+            background: rgba(251, 191, 36, 0.1);
+            border-radius: 8px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <!-- Animated Background -->
+    <div class="bg-animation"></div>
+    <div id="particles"></div>
+    <div id="confetti"></div>
+
+    <div class="game-container">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <div class="level-info">
+                <div class="level-badge">Level <span id="level">1</span>/10</div>
+                <div class="score-display">
+                    <span class="score-label">Score</span>
+                    <span class="score-value" id="score">0</span>
+                </div>
+                <div class="target-display">
+                    <span class="score-label">Target</span>
+                    <span class="target-value" id="target">300</span>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="resources">
+                <div class="resource">
+                    <span class="resource-icon">🎴</span>
+                    <span>Hands: <span id="hands">4</span></span>
+                </div>
+                <div class="resource">
+                    <span class="resource-icon">🗑️</span>
+                    <span>Discards: <span id="discards">3</span></span>
+                </div>
+                <div class="resource">
+                    <span class="resource-icon">💰</span>
+                    <span id="gold">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Area -->
+        <div class="main-area">
+            <!-- Spirits Panel -->
+            <div class="spirits-panel">
+                <div class="panel-title">🔮 Spirits</div>
+                <div class="spirits-list" id="spirits-list">
+                    <!-- Spirits will be added here -->
+                </div>
+            </div>
+
+            <!-- Play Area -->
+            <div class="play-area">
+                <div class="score-animation-area" id="score-area">
+                    <div class="combo-text" id="combo-text"></div>
+                    <div class="played-tiles" id="played-tiles"></div>
+                    <div class="mult-text" id="mult-text"></div>
+                </div>
+
+                <div class="hand-area">
+                    <div class="hand-label">Select tiles to form a hand</div>
+                    <div class="hand-tiles" id="hand-tiles">
+                        <!-- Tiles will be added here -->
+                    </div>
+                </div>
+
+                <div class="action-area">
+                    <button class="action-btn btn-play" id="btn-play" disabled>
+                        Play Hand
+                    </button>
+                    <button class="action-btn btn-discard" id="btn-discard" disabled>
+                        Discard <span class="counter">(<span id="discard-count">0</span>)</span>
+                    </button>
+                    <button class="action-btn btn-sort" id="btn-sort">
+                        Sort
+                    </button>
+                </div>
+            </div>
+
+            <!-- Info Panel -->
+            <div class="info-panel">
+                <div class="panel-title">📜 Hand Types</div>
+                <div class="hand-types" id="hand-types">
+                    <!-- Hand types will be added here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Overlays -->
+    <div class="overlay" id="start-overlay">
+        <div class="start-container">
+            <div class="game-logo">Mahjong Spirits</div>
+            <div class="game-subtitle">A Roguelike Tile Game</div>
+            <div class="start-buttons">
+                <button class="start-btn" id="start-btn">Begin Journey</button>
+                <button class="tutorial-start-btn" id="tutorial-btn">Learn to Play</button>
+            </div>
+            <div class="instructions">
+                <h3>How to Play</h3>
+                <p>🎴 Select tiles from your hand to form valid Mahjong combinations</p>
+                <p>✨ Pairs, Pungs (3 of a kind), Kongs (4 of a kind), and Chows (sequences)</p>
+                <p>🔮 Collect Spirits to boost your scoring power</p>
+                <p>💰 Earn gold and buy upgrades in the shop</p>
+                <p>🎯 Beat the target score in each level to advance</p>
+                <p>⚠️ You have limited hands and discards per level!</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tutorial Overlay -->
+    <div class="tutorial-overlay" id="tutorial-overlay"></div>
+    <div class="tutorial-box" id="tutorial-box" style="display: none;">
+        <div class="tutorial-step" id="tutorial-step-indicator">Step 1 of 12</div>
+        <div class="tutorial-title" id="tutorial-title">Welcome!</div>
+        <div class="tutorial-content" id="tutorial-content">Content here</div>
+        <div class="tutorial-actions" id="tutorial-actions">
+            <button class="tutorial-btn tutorial-btn-skip" id="tutorial-skip">Skip Tutorial</button>
+            <button class="tutorial-btn tutorial-btn-next" id="tutorial-next">Next</button>
+        </div>
+        <div class="tutorial-indicator" id="tutorial-dots"></div>
+    </div>
+
+    <div class="overlay" id="shop-overlay">
+        <div class="shop-container">
+            <div class="shop-header">
+                <div class="shop-title">🏪 Spirit Shop</div>
+                <div class="shop-gold">💰 <span id="shop-gold">0</span></div>
+            </div>
+            <div class="shop-items" id="shop-items">
+                <!-- Shop items will be added here -->
+            </div>
+            <div class="shop-actions">
+                <button class="shop-btn btn-reroll" id="btn-reroll">Reroll (💰5)</button>
+                <button class="shop-btn btn-continue" id="btn-continue">Continue →</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="overlay" id="result-overlay">
+        <div class="result-container">
+            <div class="result-title" id="result-title">Victory!</div>
+            <div class="result-stats" id="result-stats">
+                <!-- Stats will be added here -->
+            </div>
+            <button class="start-btn" id="restart-btn">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // GAME STATE
+        // ============================================
+        const GameState = {
+            level: 1,
+            score: 0,
+            target: 300,
+            gold: 0,
+            hands: 4,
+            discards: 3,
+            handTiles: [],
+            selectedTiles: [],
+            spirits: [],
+            deck: [],
+            handLevels: {
+                pair: 1,
+                pung: 1,
+                kong: 1,
+                chow: 1,
+                twoPair: 1,
+                pungPair: 1,
+                allPungs: 1,
+                fullHouse: 1
+            }
+        };
+
+        // ============================================
+        // GAME CONSTANTS
+        // ============================================
+        const SUITS = ['dots', 'bamboo', 'chars'];
+        const SUIT_SYMBOLS = {
+            dots: '●',
+            bamboo: '║',
+            chars: '字'
+        };
+        const WINDS = ['E', 'S', 'W', 'N'];
+        const DRAGONS = ['R', 'G', 'W'];
+
+        const LEVEL_TARGETS = [300, 600, 1000, 1600, 2500, 4000, 6000, 9000, 14000, 20000];
+        const LEVEL_HANDS = [4, 4, 4, 4, 4, 3, 3, 3, 3, 3];
+        const LEVEL_DISCARDS = [3, 3, 3, 3, 2, 2, 2, 2, 2, 1];
+
+        // Base hand scores [chips, mult]
+        const HAND_SCORES = {
+            pair: [10, 1],
+            pung: [30, 2],
+            kong: [60, 3],
+            chow: [25, 1.5],
+            twoPair: [25, 2],
+            pungPair: [50, 3],
+            allPungs: [100, 5],
+            fullHouse: [80, 4]
+        };
+
+        const HAND_NAMES = {
+            pair: 'Pair',
+            pung: 'Pung (3 same)',
+            kong: 'Kong (4 same)',
+            chow: 'Chow (sequence)',
+            twoPair: 'Two Pairs',
+            pungPair: 'Pung + Pair',
+            allPungs: 'All Pungs',
+            fullHouse: 'Full House'
+        };
+
+        // All possible spirits
+        const ALL_SPIRITS = [
+            { id: 'dot_boost', name: 'Dot Dragon', effect: 'Dot tiles give +10 chips', rarity: 'common', icon: '🔵', apply: (score, tiles) => {
+                const dotCount = tiles.filter(t => t.suit === 'dots').length;
+                return { chips: score.chips + dotCount * 10, mult: score.mult };
+            }},
+            { id: 'bamboo_boost', name: 'Bamboo Spirit', effect: 'Bamboo tiles give +10 chips', rarity: 'common', icon: '🟢', apply: (score, tiles) => {
+                const count = tiles.filter(t => t.suit === 'bamboo').length;
+                return { chips: score.chips + count * 10, mult: score.mult };
+            }},
+            { id: 'char_boost', name: 'Character Ghost', effect: 'Character tiles give +10 chips', rarity: 'common', icon: '🔴', apply: (score, tiles) => {
+                const count = tiles.filter(t => t.suit === 'chars').length;
+                return { chips: score.chips + count * 10, mult: score.mult };
+            }},
+            { id: 'pair_mult', name: 'Twin Spirits', effect: 'Pairs give +1 mult', rarity: 'common', icon: '👯', apply: (score, tiles, handType) => {
+                if (handType === 'pair' || handType === 'twoPair' || handType === 'pungPair' || handType === 'fullHouse') {
+                    return { chips: score.chips, mult: score.mult + 1 };
+                }
+                return score;
+            }},
+            { id: 'pung_mult', name: 'Trinity Force', effect: 'Pungs give +2 mult', rarity: 'uncommon', icon: '🔺', apply: (score, tiles, handType) => {
+                if (handType === 'pung' || handType === 'pungPair' || handType === 'allPungs' || handType === 'fullHouse') {
+                    return { chips: score.chips, mult: score.mult + 2 };
+                }
+                return score;
+            }},
+            { id: 'kong_power', name: 'Four Winds', effect: 'Kongs give x1.5 mult', rarity: 'rare', icon: '🌀', apply: (score, tiles, handType) => {
+                if (handType === 'kong') {
+                    return { chips: score.chips, mult: score.mult * 1.5 };
+                }
+                return score;
+            }},
+            { id: 'chow_flow', name: 'River Flow', effect: 'Chows give +20 chips', rarity: 'common', icon: '🌊', apply: (score, tiles, handType) => {
+                if (handType === 'chow') {
+                    return { chips: score.chips + 20, mult: score.mult };
+                }
+                return score;
+            }},
+            { id: 'high_roller', name: 'High Roller', effect: '7-8-9 tiles give +15 chips', rarity: 'uncommon', icon: '🎰', apply: (score, tiles) => {
+                const count = tiles.filter(t => t.value >= 7 && t.value <= 9).length;
+                return { chips: score.chips + count * 15, mult: score.mult };
+            }},
+            { id: 'low_tide', name: 'Low Tide', effect: '1-2-3 tiles give +1 mult', rarity: 'uncommon', icon: '🌙', apply: (score, tiles) => {
+                const count = tiles.filter(t => t.value >= 1 && t.value <= 3).length;
+                return { chips: score.chips, mult: score.mult + count * 0.25 };
+            }},
+            { id: 'middle_path', name: 'Middle Path', effect: '4-5-6 tiles give +12 chips', rarity: 'common', icon: '☯️', apply: (score, tiles) => {
+                const count = tiles.filter(t => t.value >= 4 && t.value <= 6).length;
+                return { chips: score.chips + count * 12, mult: score.mult };
+            }},
+            { id: 'wind_walker', name: 'Wind Walker', effect: 'Wind tiles give +20 chips', rarity: 'uncommon', icon: '💨', apply: (score, tiles) => {
+                const count = tiles.filter(t => t.type === 'wind').length;
+                return { chips: score.chips + count * 20, mult: score.mult };
+            }},
+            { id: 'dragon_heart', name: 'Dragon Heart', effect: 'Dragon tiles give x1.3 mult', rarity: 'rare', icon: '🐉', apply: (score, tiles) => {
+                const count = tiles.filter(t => t.type === 'dragon').length;
+                if (count > 0) {
+                    return { chips: score.chips, mult: score.mult * (1 + count * 0.3) };
+                }
+                return score;
+            }},
+            { id: 'gold_touch', name: 'Gold Touch', effect: '+3 gold per hand played', rarity: 'uncommon', icon: '✨', special: 'gold', goldPerHand: 3 },
+            { id: 'lucky_seven', name: 'Lucky Seven', effect: '7 tiles give x1.5 mult', rarity: 'rare', icon: '🍀', apply: (score, tiles) => {
+                const count = tiles.filter(t => t.value === 7).length;
+                if (count > 0) {
+                    return { chips: score.chips, mult: score.mult * 1.5 };
+                }
+                return score;
+            }},
+            { id: 'perfectionist', name: 'Perfectionist', effect: 'All same suit gives +50 chips', rarity: 'rare', icon: '💎', apply: (score, tiles) => {
+                const suits = tiles.filter(t => t.suit).map(t => t.suit);
+                if (suits.length >= 3 && suits.every(s => s === suits[0])) {
+                    return { chips: score.chips + 50, mult: score.mult };
+                }
+                return score;
+            }},
+            { id: 'chaos_master', name: 'Chaos Master', effect: 'All different suits gives +2 mult', rarity: 'rare', icon: '🎭', apply: (score, tiles) => {
+                const suits = new Set(tiles.filter(t => t.suit).map(t => t.suit));
+                if (suits.size >= 3) {
+                    return { chips: score.chips, mult: score.mult + 2 };
+                }
+                return score;
+            }},
+            { id: 'mega_mult', name: 'Mega Multiplier', effect: '+3 mult to all hands', rarity: 'legendary', icon: '⚡', apply: (score) => {
+                return { chips: score.chips, mult: score.mult + 3 };
+            }},
+            { id: 'chip_lord', name: 'Chip Lord', effect: '+30 chips to all hands', rarity: 'legendary', icon: '👑', apply: (score) => {
+                return { chips: score.chips + 30, mult: score.mult };
+            }},
+            { id: 'double_down', name: 'Double Down', effect: 'x2 mult (but -1 hand)', rarity: 'legendary', icon: '🃏', apply: (score) => {
+                return { chips: score.chips, mult: score.mult * 2 };
+            }, onAcquire: () => { GameState.hands = Math.max(1, GameState.hands - 1); }},
+            { id: 'extra_hand', name: 'Extra Hand', effect: '+1 hand per level', rarity: 'rare', icon: '🎴', special: 'hands', extraHands: 1 }
+        ];
+
+        // ============================================
+        // UTILITY FUNCTIONS
+        // ============================================
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function createDeck() {
+            const deck = [];
+            // Regular tiles (4 of each)
+            for (const suit of SUITS) {
+                for (let value = 1; value <= 9; value++) {
+                    for (let i = 0; i < 4; i++) {
+                        deck.push({
+                            id: `${suit}-${value}-${i}`,
+                            type: 'number',
+                            suit: suit,
+                            value: value,
+                            enhanced: false
+                        });
+                    }
+                }
+            }
+            // Winds (4 of each)
+            for (const wind of WINDS) {
+                for (let i = 0; i < 4; i++) {
+                    deck.push({
+                        id: `wind-${wind}-${i}`,
+                        type: 'wind',
+                        suit: null,
+                        value: wind,
+                        enhanced: false
+                    });
+                }
+            }
+            // Dragons (4 of each)
+            for (const dragon of DRAGONS) {
+                for (let i = 0; i < 4; i++) {
+                    deck.push({
+                        id: `dragon-${dragon}-${i}`,
+                        type: 'dragon',
+                        suit: null,
+                        value: dragon,
+                        enhanced: false
+                    });
+                }
+            }
+            return shuffle(deck);
+        }
+
+        function drawTiles(count) {
+            const tiles = [];
+            for (let i = 0; i < count && GameState.deck.length > 0; i++) {
+                tiles.push(GameState.deck.pop());
+            }
+            return tiles;
+        }
+
+        // ============================================
+        // HAND DETECTION
+        // ============================================
+        function detectHand(tiles) {
+            if (tiles.length < 2) return null;
+
+            const sorted = [...tiles].sort((a, b) => {
+                if (a.suit !== b.suit) return (a.suit || 'z').localeCompare(b.suit || 'z');
+                if (typeof a.value === 'number' && typeof b.value === 'number') {
+                    return a.value - b.value;
+                }
+                return String(a.value).localeCompare(String(b.value));
+            });
+
+            // Group by value
+            const valueGroups = {};
+            for (const tile of tiles) {
+                const key = `${tile.type}-${tile.suit || ''}-${tile.value}`;
+                if (!valueGroups[key]) valueGroups[key] = [];
+                valueGroups[key].push(tile);
+            }
+            const groups = Object.values(valueGroups);
+
+            // Check for specific hands
+            if (tiles.length === 2) {
+                if (groups.length === 1 && groups[0].length === 2) {
+                    return 'pair';
+                }
+            }
+
+            if (tiles.length === 3) {
+                // Pung (3 of a kind)
+                if (groups.length === 1 && groups[0].length === 3) {
+                    return 'pung';
+                }
+                // Chow (sequence of same suit)
+                if (groups.length === 3 && tiles.every(t => t.type === 'number')) {
+                    const suit = tiles[0].suit;
+                    if (tiles.every(t => t.suit === suit)) {
+                        const values = tiles.map(t => t.value).sort((a, b) => a - b);
+                        if (values[1] === values[0] + 1 && values[2] === values[1] + 1) {
+                            return 'chow';
+                        }
+                    }
+                }
+            }
+
+            if (tiles.length === 4) {
+                // Kong (4 of a kind)
+                if (groups.length === 1 && groups[0].length === 4) {
+                    return 'kong';
+                }
+                // Two pairs
+                if (groups.length === 2 && groups.every(g => g.length === 2)) {
+                    return 'twoPair';
+                }
+            }
+
+            if (tiles.length === 5) {
+                // Pung + Pair
+                const sorted_groups = groups.sort((a, b) => b.length - a.length);
+                if (sorted_groups.length === 2 && sorted_groups[0].length === 3 && sorted_groups[1].length === 2) {
+                    return 'pungPair';
+                }
+            }
+
+            if (tiles.length === 6) {
+                // All Pungs (2 pungs)
+                if (groups.length === 2 && groups.every(g => g.length === 3)) {
+                    return 'allPungs';
+                }
+            }
+
+            if (tiles.length === 7) {
+                // Full House variant (2 pungs + 1 pair)
+                const sorted_groups = groups.sort((a, b) => b.length - a.length);
+                if (sorted_groups.length === 3 &&
+                    sorted_groups[0].length === 3 &&
+                    sorted_groups[1].length === 2 &&
+                    sorted_groups[2].length === 2) {
+                    return 'fullHouse';
+                }
+            }
+
+            return null;
+        }
+
+        function calculateScore(tiles, handType) {
+            if (!handType) return { chips: 0, mult: 0, total: 0 };
+
+            const baseScore = HAND_SCORES[handType];
+            const level = GameState.handLevels[handType];
+
+            let score = {
+                chips: baseScore[0] + (level - 1) * 10,
+                mult: baseScore[1] + (level - 1) * 0.5
+            };
+
+            // Add tile values
+            for (const tile of tiles) {
+                if (typeof tile.value === 'number') {
+                    score.chips += tile.value;
+                } else {
+                    score.chips += 10; // Winds and dragons worth 10
+                }
+                if (tile.enhanced) {
+                    score.chips += 20;
+                }
+            }
+
+            // Apply spirit effects
+            for (const spirit of GameState.spirits) {
+                if (spirit.apply) {
+                    score = spirit.apply(score, tiles, handType);
+                }
+            }
+
+            return {
+                chips: Math.floor(score.chips),
+                mult: Math.round(score.mult * 10) / 10,
+                total: Math.floor(score.chips * score.mult)
+            };
+        }
+
+        // ============================================
+        // UI FUNCTIONS
+        // ============================================
+        function updateUI() {
+            document.getElementById('level').textContent = GameState.level;
+            document.getElementById('score').textContent = GameState.score.toLocaleString();
+            document.getElementById('target').textContent = GameState.target.toLocaleString();
+            document.getElementById('gold').textContent = GameState.gold;
+            document.getElementById('hands').textContent = GameState.hands;
+            document.getElementById('discards').textContent = GameState.discards;
+
+            const progress = Math.min(100, (GameState.score / GameState.target) * 100);
+            document.getElementById('progress-fill').style.width = `${progress}%`;
+
+            // Update buttons
+            const handType = detectHand(GameState.selectedTiles);
+            document.getElementById('btn-play').disabled = !handType || GameState.hands <= 0;
+            document.getElementById('btn-discard').disabled = GameState.selectedTiles.length === 0 || GameState.discards <= 0;
+            document.getElementById('discard-count').textContent = GameState.selectedTiles.length;
+        }
+
+        function renderTiles() {
+            const container = document.getElementById('hand-tiles');
+            container.innerHTML = '';
+
+            for (const tile of GameState.handTiles) {
+                const div = document.createElement('div');
+                div.className = `tile ${GameState.selectedTiles.includes(tile) ? 'selected' : ''} ${tile.enhanced ? 'enhanced' : ''}`;
+                div.dataset.id = tile.id;
+
+                if (tile.type === 'number') {
+                    div.innerHTML = `
+                        <span class="tile-suit">${tile.suit.charAt(0).toUpperCase()}</span>
+                        <span class="tile-value tile-${tile.suit}">${tile.value}</span>
+                        <span class="tile-symbol tile-${tile.suit}">${SUIT_SYMBOLS[tile.suit]}</span>
+                    `;
+                } else if (tile.type === 'wind') {
+                    div.innerHTML = `
+                        <span class="tile-suit">Wind</span>
+                        <span class="tile-value tile-wind">${tile.value}</span>
+                        <span class="tile-symbol tile-wind">風</span>
+                    `;
+                } else if (tile.type === 'dragon') {
+                    const dragonSymbols = { R: '中', G: '發', W: '白' };
+                    div.innerHTML = `
+                        <span class="tile-suit">Dragon</span>
+                        <span class="tile-value tile-dragon">${tile.value}</span>
+                        <span class="tile-symbol tile-dragon">${dragonSymbols[tile.value]}</span>
+                    `;
+                }
+
+                div.addEventListener('click', () => toggleTileSelection(tile));
+                container.appendChild(div);
+            }
+        }
+
+        function renderSpirits() {
+            const container = document.getElementById('spirits-list');
+            container.innerHTML = '';
+
+            if (GameState.spirits.length === 0) {
+                container.innerHTML = '<div style="color: #666; text-align: center; padding: 20px;">No spirits yet...</div>';
+                return;
+            }
+
+            for (const spirit of GameState.spirits) {
+                const div = document.createElement('div');
+                div.className = `spirit-card spirit-rarity-${spirit.rarity}`;
+                div.innerHTML = `
+                    <div class="spirit-name">${spirit.icon} ${spirit.name}</div>
+                    <div class="spirit-effect">${spirit.effect}</div>
+                `;
+                container.appendChild(div);
+            }
+        }
+
+        function renderHandTypes() {
+            const container = document.getElementById('hand-types');
+            container.innerHTML = '';
+
+            for (const [key, name] of Object.entries(HAND_NAMES)) {
+                const base = HAND_SCORES[key];
+                const level = GameState.handLevels[key];
+                const chips = base[0] + (level - 1) * 10;
+                const mult = base[1] + (level - 1) * 0.5;
+
+                const div = document.createElement('div');
+                div.className = 'hand-type';
+                div.innerHTML = `
+                    <span class="hand-type-name">${name}</span>
+                    <span><span class="hand-type-score">${chips}</span> × <span class="hand-type-mult">${mult}</span></span>
+                `;
+                container.appendChild(div);
+            }
+        }
+
+        function toggleTileSelection(tile) {
+            const index = GameState.selectedTiles.indexOf(tile);
+            if (index >= 0) {
+                GameState.selectedTiles.splice(index, 1);
+            } else {
+                if (GameState.selectedTiles.length < 8) {
+                    GameState.selectedTiles.push(tile);
+                }
+            }
+            renderTiles();
+            updateUI();
+            updateHandPreview();
+        }
+
+        function updateHandPreview() {
+            const handType = detectHand(GameState.selectedTiles);
+            const comboText = document.getElementById('combo-text');
+            const multText = document.getElementById('mult-text');
+
+            if (handType && GameState.selectedTiles.length > 0) {
+                const score = calculateScore(GameState.selectedTiles, handType);
+                comboText.textContent = `${HAND_NAMES[handType]}`;
+                multText.textContent = `${score.chips} × ${score.mult} = ${score.total}`;
+            } else if (GameState.selectedTiles.length > 0) {
+                comboText.textContent = 'Invalid hand';
+                multText.textContent = '';
+            } else {
+                comboText.textContent = '';
+                multText.textContent = '';
+            }
+        }
+
+        // ============================================
+        // GAME ACTIONS
+        // ============================================
+        async function playHand() {
+            const handType = detectHand(GameState.selectedTiles);
+            if (!handType || GameState.hands <= 0) return;
+
+            GameState.hands--;
+            const score = calculateScore(GameState.selectedTiles, handType);
+
+            // Show played tiles animation
+            const playedContainer = document.getElementById('played-tiles');
+            playedContainer.innerHTML = '';
+            for (const tile of GameState.selectedTiles) {
+                const div = document.createElement('div');
+                div.className = `tile ${tile.enhanced ? 'enhanced' : ''}`;
+                if (tile.type === 'number') {
+                    div.innerHTML = `<span class="tile-value tile-${tile.suit}">${tile.value}</span>`;
+                } else {
+                    div.innerHTML = `<span class="tile-value tile-${tile.type}">${tile.value}</span>`;
+                }
+                playedContainer.appendChild(div);
+            }
+
+            // Score popup animation
+            const scoreArea = document.getElementById('score-area');
+            const popup = document.createElement('div');
+            popup.className = 'score-popup';
+            popup.textContent = `+${score.total.toLocaleString()}`;
+            scoreArea.appendChild(popup);
+
+            setTimeout(() => popup.remove(), 1500);
+
+            // Add gold from spirits
+            for (const spirit of GameState.spirits) {
+                if (spirit.special === 'gold') {
+                    GameState.gold += spirit.goldPerHand;
+                }
+            }
+
+            // Remove played tiles and draw new ones
+            GameState.handTiles = GameState.handTiles.filter(t => !GameState.selectedTiles.includes(t));
+            const newTiles = drawTiles(GameState.selectedTiles.length);
+            GameState.handTiles.push(...newTiles);
+            GameState.selectedTiles = [];
+
+            // Update score
+            GameState.score += score.total;
+
+            renderTiles();
+            updateUI();
+            updateHandPreview();
+
+            // Check win/lose
+            await new Promise(r => setTimeout(r, 500));
+            checkLevelEnd();
+        }
+
+        function discardTiles() {
+            if (GameState.selectedTiles.length === 0 || GameState.discards <= 0) return;
+
+            GameState.discards--;
+
+            // Remove discarded tiles and draw new ones
+            GameState.handTiles = GameState.handTiles.filter(t => !GameState.selectedTiles.includes(t));
+            const newTiles = drawTiles(GameState.selectedTiles.length);
+            GameState.handTiles.push(...newTiles);
+            GameState.selectedTiles = [];
+
+            renderTiles();
+            updateUI();
+            updateHandPreview();
+        }
+
+        function sortTiles() {
+            GameState.handTiles.sort((a, b) => {
+                // Sort by type first
+                const typeOrder = { number: 0, wind: 1, dragon: 2 };
+                if (typeOrder[a.type] !== typeOrder[b.type]) {
+                    return typeOrder[a.type] - typeOrder[b.type];
+                }
+                // Then by suit
+                if (a.suit !== b.suit) {
+                    return (a.suit || 'z').localeCompare(b.suit || 'z');
+                }
+                // Then by value
+                if (typeof a.value === 'number' && typeof b.value === 'number') {
+                    return a.value - b.value;
+                }
+                return String(a.value).localeCompare(String(b.value));
+            });
+            renderTiles();
+        }
+
+        function checkLevelEnd() {
+            if (GameState.score >= GameState.target) {
+                // Level complete!
+                GameState.gold += 10 + GameState.level * 5;
+                if (GameState.level >= 10) {
+                    showResult(true);
+                } else {
+                    showShop();
+                }
+            } else if (GameState.hands <= 0) {
+                // Game over
+                showResult(false);
+            }
+        }
+
+        // ============================================
+        // SHOP
+        // ============================================
+        function showShop() {
+            document.getElementById('shop-overlay').classList.add('active');
+            document.getElementById('shop-gold').textContent = GameState.gold;
+            generateShopItems();
+        }
+
+        function generateShopItems() {
+            const container = document.getElementById('shop-items');
+            container.innerHTML = '';
+
+            // Get available spirits (not already owned)
+            const ownedIds = new Set(GameState.spirits.map(s => s.id));
+            const available = ALL_SPIRITS.filter(s => !ownedIds.has(s.id));
+            shuffle(available);
+
+            // Generate 4 items
+            const items = [];
+
+            // 2-3 spirits
+            const spiritCount = Math.min(3, available.length);
+            for (let i = 0; i < spiritCount; i++) {
+                const spirit = available[i];
+                const price = spirit.rarity === 'common' ? 5 :
+                             spirit.rarity === 'uncommon' ? 10 :
+                             spirit.rarity === 'rare' ? 15 : 25;
+                items.push({
+                    type: 'spirit',
+                    spirit: spirit,
+                    price: price,
+                    sold: false
+                });
+            }
+
+            // 1-2 upgrades
+            const upgradeTypes = Object.keys(HAND_NAMES);
+            shuffle(upgradeTypes);
+            for (let i = 0; i < Math.min(2, 4 - spiritCount); i++) {
+                items.push({
+                    type: 'upgrade',
+                    handType: upgradeTypes[i],
+                    price: 8,
+                    sold: false
+                });
+            }
+
+            shuffle(items);
+
+            for (let i = 0; i < items.length; i++) {
+                const item = items[i];
+                const div = document.createElement('div');
+                div.className = 'shop-item';
+                div.dataset.index = i;
+
+                if (item.type === 'spirit') {
+                    div.innerHTML = `
+                        <div class="shop-item-icon">${item.spirit.icon}</div>
+                        <div class="shop-item-name">${item.spirit.name}</div>
+                        <div class="shop-item-desc">${item.spirit.effect}</div>
+                        <div class="shop-item-price">💰 ${item.price}</div>
+                    `;
+                } else {
+                    div.innerHTML = `
+                        <div class="shop-item-icon">⬆️</div>
+                        <div class="shop-item-name">Upgrade ${HAND_NAMES[item.handType]}</div>
+                        <div class="shop-item-desc">+10 chips, +0.5 mult</div>
+                        <div class="shop-item-price">💰 ${item.price}</div>
+                    `;
+                }
+
+                div.addEventListener('click', () => buyItem(i, items));
+                container.appendChild(div);
+            }
+
+            // Store items for reference
+            container.dataset.items = JSON.stringify(items);
+        }
+
+        function buyItem(index, items) {
+            const item = items[index];
+            if (item.sold || GameState.gold < item.price) return;
+
+            GameState.gold -= item.price;
+            item.sold = true;
+
+            if (item.type === 'spirit') {
+                GameState.spirits.push({...item.spirit});
+                if (item.spirit.onAcquire) {
+                    item.spirit.onAcquire();
+                }
+            } else {
+                GameState.handLevels[item.handType]++;
+            }
+
+            // Update UI
+            document.getElementById('shop-gold').textContent = GameState.gold;
+            const shopItem = document.querySelector(`.shop-item[data-index="${index}"]`);
+            shopItem.classList.add('sold');
+            shopItem.innerHTML += '<div style="color: #4ade80; margin-top: 10px;">SOLD</div>';
+
+            renderSpirits();
+            renderHandTypes();
+        }
+
+        function rerollShop() {
+            if (GameState.gold < 5) return;
+            GameState.gold -= 5;
+            document.getElementById('shop-gold').textContent = GameState.gold;
+            generateShopItems();
+        }
+
+        function continueToNextLevel() {
+            document.getElementById('shop-overlay').classList.remove('active');
+            GameState.level++;
+            startLevel();
+        }
+
+        // ============================================
+        // GAME FLOW
+        // ============================================
+        function startLevel() {
+            GameState.score = 0;
+            GameState.target = LEVEL_TARGETS[GameState.level - 1];
+            GameState.hands = LEVEL_HANDS[GameState.level - 1];
+            GameState.discards = LEVEL_DISCARDS[GameState.level - 1];
+            GameState.selectedTiles = [];
+
+            // Apply extra hands from spirits
+            for (const spirit of GameState.spirits) {
+                if (spirit.special === 'hands') {
+                    GameState.hands += spirit.extraHands;
+                }
+            }
+
+            // Create fresh deck and draw hand
+            GameState.deck = createDeck();
+            GameState.handTiles = drawTiles(14);
+
+            renderTiles();
+            renderSpirits();
+            renderHandTypes();
+            updateUI();
+            updateHandPreview();
+        }
+
+        function startGame() {
+            GameState.level = 1;
+            GameState.gold = 0;
+            GameState.spirits = [];
+            GameState.handLevels = {
+                pair: 1, pung: 1, kong: 1, chow: 1,
+                twoPair: 1, pungPair: 1, allPungs: 1, fullHouse: 1
+            };
+
+            document.getElementById('start-overlay').classList.remove('active');
+            startLevel();
+        }
+
+        function showResult(won) {
+            const overlay = document.getElementById('result-overlay');
+            const title = document.getElementById('result-title');
+            const stats = document.getElementById('result-stats');
+
+            title.textContent = won ? 'Victory!' : 'Game Over';
+            title.className = `result-title ${won ? 'win' : 'lose'}`;
+
+            stats.innerHTML = `
+                <div class="result-stat">Reached Level: <span>${GameState.level}</span></div>
+                <div class="result-stat">Final Score: <span>${GameState.score.toLocaleString()}</span></div>
+                <div class="result-stat">Spirits Collected: <span>${GameState.spirits.length}</span></div>
+                <div class="result-stat">Gold Earned: <span>${GameState.gold}</span></div>
+            `;
+
+            overlay.classList.add('active');
+        }
+
+        function restartGame() {
+            document.getElementById('result-overlay').classList.remove('active');
+            document.getElementById('start-overlay').classList.add('active');
+        }
+
+        // ============================================
+        // TUTORIAL SYSTEM
+        // ============================================
+        const TutorialState = {
+            active: false,
+            currentStep: 0,
+            waitingForAction: null,
+            highlightedElements: [],
+            tutorialSpirit: null
+        };
+
+        const TUTORIAL_STEPS = [
+            {
+                title: "Welcome to Mahjong Spirits!",
+                content: "This tutorial will teach you how to play. You'll learn to form hands, score points, and use spirits to boost your power.<br><br>Let's begin your journey!",
+                position: "center",
+                action: "next"
+            },
+            {
+                title: "Your Goal",
+                content: "Each level has a <strong>target score</strong> you must reach. Look at the top of the screen - you need to score <strong>300 points</strong> to complete Level 1.<br><br>You have limited <em>hands</em> to play, so make them count!",
+                highlight: ".target-display",
+                position: "below",
+                action: "next"
+            },
+            {
+                title: "Your Resources",
+                content: "<strong>Hands</strong> - How many times you can play tiles<br><strong>Discards</strong> - How many times you can swap tiles<br><strong>Gold</strong> - Currency for the shop<br><br>When you run out of hands, the level ends!",
+                highlight: ".resources",
+                position: "below",
+                action: "next"
+            },
+            {
+                title: "Your Tiles",
+                content: "These are your Mahjong tiles! Each tile has a <strong>suit</strong> (Dots, Bamboo, Characters) and a <strong>number</strong> (1-9).<br><br>There are also special <strong>Wind</strong> and <strong>Dragon</strong> tiles.",
+                highlight: ".hand-tiles",
+                position: "above",
+                action: "next"
+            },
+            {
+                title: "Hand Types",
+                content: "This panel shows all valid hands you can form:<br><br>• <strong>Pair</strong> - 2 identical tiles<br>• <strong>Pung</strong> - 3 identical tiles<br>• <strong>Chow</strong> - 3 sequential tiles (same suit)<br>• <strong>Kong</strong> - 4 identical tiles<br><br>Each hand type has base <strong>chips</strong> and a <strong>multiplier</strong>.",
+                highlight: ".info-panel",
+                position: "left",
+                action: "next"
+            },
+            {
+                title: "Let's Form a Pair!",
+                content: "Click on <strong>two identical tiles</strong> to select them. Look for tiles with the same suit and number!<br><br>The matching tiles are highlighted for you.",
+                highlight: ".hand-tiles",
+                position: "above",
+                action: "select_pair",
+                waitFor: "pair"
+            },
+            {
+                title: "Score Preview",
+                content: "When you select a valid hand, you'll see a preview of your score here.<br><br>The formula is: <strong>Chips × Multiplier = Total Score</strong><br><br>Now click <strong>Play Hand</strong> to score these tiles!",
+                highlight: "#score-area",
+                position: "below",
+                action: "play_hand",
+                waitFor: "play"
+            },
+            {
+                title: "You Scored!",
+                content: "Excellent! You just scored your first points! Notice your score increased and you used 1 hand.<br><br>The tiles you played were replaced with new ones from the deck.",
+                highlight: ".score-display",
+                position: "below",
+                action: "next"
+            },
+            {
+                title: "Try a Pung!",
+                content: "Now let's try a <strong>Pung</strong> - select <strong>three identical tiles</strong>.<br><br>Pungs score higher than pairs because they're harder to form!",
+                highlight: ".hand-tiles",
+                position: "above",
+                action: "select_pung",
+                waitFor: "pung"
+            },
+            {
+                title: "Play Your Pung",
+                content: "Great selection! A Pung gives you <strong>30 base chips × 2 mult</strong>.<br><br>Click <strong>Play Hand</strong> to score!",
+                highlight: "#btn-play",
+                position: "above",
+                action: "play_hand",
+                waitFor: "play"
+            },
+            {
+                title: "Discarding Tiles",
+                content: "Sometimes you don't have good hands. You can <strong>discard</strong> tiles to get new ones!<br><br>Select any tile and click <strong>Discard</strong>. You have limited discards, so use them wisely!",
+                highlight: "#btn-discard",
+                position: "above",
+                action: "next"
+            },
+            {
+                title: "The Sort Button",
+                content: "Click <strong>Sort</strong> to organize your tiles by suit and number. This makes it easier to spot possible hands!",
+                highlight: "#btn-sort",
+                position: "above",
+                action: "next"
+            },
+            {
+                title: "Spirits Panel",
+                content: "As you progress, you'll collect <strong>Spirits</strong> - powerful modifiers that boost your scoring!<br><br>Spirits appear here and automatically apply their effects to your hands.",
+                highlight: ".spirits-panel",
+                position: "right",
+                action: "next"
+            },
+            {
+                title: "The Shop",
+                content: "After completing each level, you'll visit the <strong>Shop</strong> where you can:<br><br>• Buy new <strong>Spirits</strong><br>• <strong>Upgrade</strong> hand types<br>• <strong>Reroll</strong> for different items<br><br>You earn gold by completing levels!",
+                position: "center",
+                action: "next"
+            },
+            {
+                title: "Tutorial Complete!",
+                content: "You now know the basics of Mahjong Spirits!<br><br><strong>Tips:</strong><br>• Build synergies with spirits<br>• Higher tile values = more chips<br>• Multipliers are powerful in late game<br><br>Good luck on your journey!",
+                position: "center",
+                action: "finish"
+            }
+        ];
+
+        function createTutorialDeck() {
+            // Create a rigged deck that guarantees pairs and pungs
+            const deck = [];
+
+            // Add specific tiles that guarantee hands
+            // Two pairs of dots-5
+            for (let i = 0; i < 4; i++) {
+                deck.push({ id: `dots-5-${i}`, type: 'number', suit: 'dots', value: 5, enhanced: false });
+            }
+            // Three bamboo-3 for a pung
+            for (let i = 0; i < 4; i++) {
+                deck.push({ id: `bamboo-3-${i}`, type: 'number', suit: 'bamboo', value: 3, enhanced: false });
+            }
+            // Pair of chars-7
+            for (let i = 0; i < 4; i++) {
+                deck.push({ id: `chars-7-${i}`, type: 'number', suit: 'chars', value: 7, enhanced: false });
+            }
+            // Sequence tiles for chow (dots 1,2,3)
+            for (let i = 0; i < 2; i++) {
+                deck.push({ id: `dots-1-${i}`, type: 'number', suit: 'dots', value: 1, enhanced: false });
+                deck.push({ id: `dots-2-${i}`, type: 'number', suit: 'dots', value: 2, enhanced: false });
+                deck.push({ id: `dots-3-${i}`, type: 'number', suit: 'dots', value: 3, enhanced: false });
+            }
+            // Add some variety
+            for (let i = 0; i < 2; i++) {
+                deck.push({ id: `wind-E-${i}`, type: 'wind', suit: null, value: 'E', enhanced: false });
+                deck.push({ id: `dragon-R-${i}`, type: 'dragon', suit: null, value: 'R', enhanced: false });
+            }
+            // Fill rest with random
+            for (const suit of SUITS) {
+                for (let value = 1; value <= 9; value++) {
+                    deck.push({ id: `${suit}-${value}-extra`, type: 'number', suit: suit, value: value, enhanced: false });
+                }
+            }
+
+            return deck;
+        }
+
+        function startTutorial() {
+            TutorialState.active = true;
+            TutorialState.currentStep = 0;
+
+            document.getElementById('start-overlay').classList.remove('active');
+
+            // Set up tutorial game state
+            GameState.level = 1;
+            GameState.score = 0;
+            GameState.target = 300;
+            GameState.gold = 0;
+            GameState.hands = 99; // Unlimited for tutorial
+            GameState.discards = 99;
+            GameState.spirits = [];
+            GameState.selectedTiles = [];
+            GameState.handLevels = {
+                pair: 1, pung: 1, kong: 1, chow: 1,
+                twoPair: 1, pungPair: 1, allPungs: 1, fullHouse: 1
+            };
+
+            // Create rigged deck
+            GameState.deck = createTutorialDeck();
+            GameState.handTiles = drawTiles(14);
+
+            // Sort tiles to make pairs obvious
+            sortTiles();
+
+            renderTiles();
+            renderSpirits();
+            renderHandTypes();
+            updateUI();
+
+            showTutorialStep(0);
+        }
+
+        function showTutorialStep(stepIndex) {
+            const step = TUTORIAL_STEPS[stepIndex];
+            if (!step) {
+                endTutorial();
+                return;
+            }
+
+            TutorialState.currentStep = stepIndex;
+            TutorialState.waitingForAction = step.waitFor || null;
+
+            // Clear previous highlights
+            clearTutorialHighlights();
+
+            // Update tutorial box content
+            const box = document.getElementById('tutorial-box');
+            const overlay = document.getElementById('tutorial-overlay');
+
+            document.getElementById('tutorial-step-indicator').textContent = `Step ${stepIndex + 1} of ${TUTORIAL_STEPS.length}`;
+            document.getElementById('tutorial-title').innerHTML = step.title;
+            document.getElementById('tutorial-content').innerHTML = step.content;
+
+            // Add waiting message if needed
+            if (step.waitFor) {
+                let waitMsg = '';
+                if (step.waitFor === 'pair') waitMsg = 'Select two identical tiles to continue...';
+                else if (step.waitFor === 'pung') waitMsg = 'Select three identical tiles to continue...';
+                else if (step.waitFor === 'play') waitMsg = 'Click Play Hand to continue...';
+
+                document.getElementById('tutorial-content').innerHTML += `<div class="tutorial-waiting">${waitMsg}</div>`;
+            }
+
+            // Update action buttons
+            const actionsDiv = document.getElementById('tutorial-actions');
+            const nextBtn = document.getElementById('tutorial-next');
+
+            if (step.action === 'finish') {
+                nextBtn.textContent = 'Start Playing!';
+            } else if (step.waitFor) {
+                nextBtn.style.display = 'none';
+            } else {
+                nextBtn.textContent = 'Next';
+                nextBtn.style.display = 'block';
+            }
+
+            // Update dots
+            const dotsDiv = document.getElementById('tutorial-dots');
+            dotsDiv.innerHTML = '';
+            for (let i = 0; i < TUTORIAL_STEPS.length; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'tutorial-dot';
+                if (i < stepIndex) dot.classList.add('completed');
+                if (i === stepIndex) dot.classList.add('active');
+                dotsDiv.appendChild(dot);
+            }
+
+            // Highlight elements
+            if (step.highlight) {
+                const elements = document.querySelectorAll(step.highlight);
+                elements.forEach(el => {
+                    el.classList.add('tutorial-highlight');
+                    TutorialState.highlightedElements.push(el);
+                });
+            }
+
+            // Mark tutorial target tiles
+            if (step.waitFor === 'pair' || step.waitFor === 'pung') {
+                markTutorialTargets(step.waitFor);
+            }
+
+            // Position the tutorial box
+            positionTutorialBox(step);
+
+            // Show overlay and box
+            overlay.classList.add('active');
+            box.style.display = 'block';
+        }
+
+        function positionTutorialBox(step) {
+            const box = document.getElementById('tutorial-box');
+
+            // Remove any existing arrows
+            const existingArrow = box.querySelector('.tutorial-arrow');
+            if (existingArrow) existingArrow.remove();
+
+            if (step.position === 'center' || !step.highlight) {
+                box.style.top = '50%';
+                box.style.left = '50%';
+                box.style.transform = 'translate(-50%, -50%)';
+                return;
+            }
+
+            const target = document.querySelector(step.highlight);
+            if (!target) {
+                box.style.top = '50%';
+                box.style.left = '50%';
+                box.style.transform = 'translate(-50%, -50%)';
+                return;
+            }
+
+            const rect = target.getBoundingClientRect();
+            const boxRect = box.getBoundingClientRect();
+
+            box.style.transform = 'none';
+
+            // Create arrow
+            const arrow = document.createElement('div');
+            arrow.className = 'tutorial-arrow';
+
+            switch (step.position) {
+                case 'below':
+                    box.style.top = `${rect.bottom + 20}px`;
+                    box.style.left = `${rect.left + rect.width/2 - 200}px`;
+                    arrow.classList.add('up');
+                    arrow.style.left = '50%';
+                    arrow.style.marginLeft = '-15px';
+                    break;
+                case 'above':
+                    box.style.top = `${rect.top - 250}px`;
+                    box.style.left = `${rect.left + rect.width/2 - 200}px`;
+                    arrow.classList.add('down');
+                    arrow.style.left = '50%';
+                    arrow.style.marginLeft = '-15px';
+                    break;
+                case 'left':
+                    box.style.top = `${rect.top}px`;
+                    box.style.left = `${rect.left - 420}px`;
+                    arrow.classList.add('right');
+                    arrow.style.top = '30px';
+                    break;
+                case 'right':
+                    box.style.top = `${rect.top}px`;
+                    box.style.left = `${rect.right + 20}px`;
+                    arrow.classList.add('left');
+                    arrow.style.top = '30px';
+                    break;
+            }
+
+            box.appendChild(arrow);
+
+            // Keep box in viewport
+            const finalRect = box.getBoundingClientRect();
+            if (finalRect.left < 10) box.style.left = '10px';
+            if (finalRect.right > window.innerWidth - 10) box.style.left = `${window.innerWidth - 420}px`;
+            if (finalRect.top < 10) box.style.top = '10px';
+            if (finalRect.bottom > window.innerHeight - 10) box.style.top = `${window.innerHeight - finalRect.height - 10}px`;
+        }
+
+        function markTutorialTargets(handType) {
+            // Find tiles that can form the requested hand
+            const valueGroups = {};
+            GameState.handTiles.forEach((tile, index) => {
+                const key = `${tile.type}-${tile.suit || ''}-${tile.value}`;
+                if (!valueGroups[key]) valueGroups[key] = [];
+                valueGroups[key].push({ tile, index });
+            });
+
+            // Find groups with enough tiles
+            const requiredCount = handType === 'pair' ? 2 : 3;
+
+            for (const [key, group] of Object.entries(valueGroups)) {
+                if (group.length >= requiredCount) {
+                    // Mark these tiles
+                    const tileElements = document.querySelectorAll('.tile');
+                    for (let i = 0; i < requiredCount; i++) {
+                        const tileEl = tileElements[group[i].index];
+                        if (tileEl) {
+                            tileEl.classList.add('tutorial-target');
+                        }
+                    }
+                    break; // Only mark first valid group
+                }
+            }
+        }
+
+        function clearTutorialHighlights() {
+            TutorialState.highlightedElements.forEach(el => {
+                el.classList.remove('tutorial-highlight');
+            });
+            TutorialState.highlightedElements = [];
+
+            document.querySelectorAll('.tutorial-target').forEach(el => {
+                el.classList.remove('tutorial-target');
+            });
+        }
+
+        function nextTutorialStep() {
+            showTutorialStep(TutorialState.currentStep + 1);
+        }
+
+        function endTutorial() {
+            TutorialState.active = false;
+            TutorialState.waitingForAction = null;
+            clearTutorialHighlights();
+
+            document.getElementById('tutorial-overlay').classList.remove('active');
+            document.getElementById('tutorial-box').style.display = 'none';
+
+            // Start a real game
+            startGame();
+        }
+
+        function skipTutorial() {
+            if (confirm('Skip the tutorial? You can always access it from the main menu.')) {
+                endTutorial();
+            }
+        }
+
+        function checkTutorialProgress() {
+            if (!TutorialState.active) return;
+
+            const waitFor = TutorialState.waitingForAction;
+            if (!waitFor) return;
+
+            if (waitFor === 'pair') {
+                const handType = detectHand(GameState.selectedTiles);
+                if (handType === 'pair') {
+                    TutorialState.waitingForAction = null;
+                    showTutorialStep(TutorialState.currentStep + 1);
+                }
+            } else if (waitFor === 'pung') {
+                const handType = detectHand(GameState.selectedTiles);
+                if (handType === 'pung') {
+                    TutorialState.waitingForAction = null;
+                    showTutorialStep(TutorialState.currentStep + 1);
+                }
+            }
+        }
+
+        function onTutorialPlayHand() {
+            if (TutorialState.active && TutorialState.waitingForAction === 'play') {
+                TutorialState.waitingForAction = null;
+                setTimeout(() => {
+                    showTutorialStep(TutorialState.currentStep + 1);
+                }, 800);
+            }
+        }
+
+        // Modify toggleTileSelection to check tutorial progress
+        const originalToggleTileSelection = toggleTileSelection;
+        toggleTileSelection = function(tile) {
+            originalToggleTileSelection(tile);
+            checkTutorialProgress();
+        };
+
+        // Modify playHand to check tutorial progress
+        const originalPlayHand = playHand;
+        playHand = async function() {
+            await originalPlayHand();
+            onTutorialPlayHand();
+        };
+
+        // ============================================
+        // EVENT LISTENERS
+        // ============================================
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', restartGame);
+        document.getElementById('btn-play').addEventListener('click', playHand);
+        document.getElementById('btn-discard').addEventListener('click', discardTiles);
+        document.getElementById('btn-sort').addEventListener('click', sortTiles);
+        document.getElementById('btn-continue').addEventListener('click', continueToNextLevel);
+        document.getElementById('btn-reroll').addEventListener('click', rerollShop);
+
+        // Tutorial event listeners
+        document.getElementById('tutorial-btn').addEventListener('click', startTutorial);
+        document.getElementById('tutorial-next').addEventListener('click', () => {
+            const step = TUTORIAL_STEPS[TutorialState.currentStep];
+            if (step.action === 'finish') {
+                endTutorial();
+            } else {
+                nextTutorialStep();
+            }
+        });
+        document.getElementById('tutorial-skip').addEventListener('click', skipTutorial);
+
+        // Initialize
+        document.getElementById('start-overlay').classList.add('active');
+        renderHandTypes();
+
+        // ============================================
+        // PARTICLE SYSTEM
+        // ============================================
+        function createParticles() {
+            const container = document.getElementById('particles');
+            const colors = ['#ff2a6d', '#05d9e8', '#d300c5', '#39ff14', '#ffd700'];
+
+            function createParticle() {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                const size = Math.random() * 4 + 2;
+                const color = colors[Math.floor(Math.random() * colors.length)];
+                const duration = Math.random() * 15 + 10;
+                const delay = Math.random() * 10;
+
+                particle.style.cssText = `
+                    width: ${size}px;
+                    height: ${size}px;
+                    background: ${color};
+                    box-shadow: 0 0 ${size * 2}px ${color};
+                    left: ${Math.random() * 100}%;
+                    animation-duration: ${duration}s;
+                    animation-delay: -${delay}s;
+                `;
+
+                container.appendChild(particle);
+
+                // Remove and recreate periodically
+                setTimeout(() => {
+                    particle.remove();
+                    createParticle();
+                }, (duration - delay) * 1000);
+            }
+
+            // Create initial particles
+            for (let i = 0; i < 30; i++) {
+                setTimeout(createParticle, i * 200);
+            }
+        }
+
+        // ============================================
+        // CONFETTI SYSTEM
+        // ============================================
+        function createConfetti(count = 100) {
+            const container = document.getElementById('confetti');
+            const colors = ['#ff2a6d', '#05d9e8', '#d300c5', '#39ff14', '#ffd700', '#ff6b35'];
+
+            for (let i = 0; i < count; i++) {
+                setTimeout(() => {
+                    const confetti = document.createElement('div');
+                    const color = colors[Math.floor(Math.random() * colors.length)];
+                    const size = Math.random() * 10 + 5;
+                    const duration = Math.random() * 2 + 2;
+                    const startX = Math.random() * window.innerWidth;
+
+                    confetti.style.cssText = `
+                        position: fixed;
+                        width: ${size}px;
+                        height: ${size}px;
+                        background: ${color};
+                        left: ${startX}px;
+                        top: -20px;
+                        border-radius: ${Math.random() > 0.5 ? '50%' : '0'};
+                        pointer-events: none;
+                        z-index: 9999;
+                        animation: confettiFall ${duration}s linear forwards;
+                    `;
+
+                    container.appendChild(confetti);
+
+                    setTimeout(() => confetti.remove(), duration * 1000);
+                }, i * 20);
+            }
+        }
+
+        // Add confetti animation styles
+        const confettiStyle = document.createElement('style');
+        confettiStyle.textContent = `
+            @keyframes confettiFall {
+                0% {
+                    transform: translateY(0) rotate(0deg) scale(1);
+                    opacity: 1;
+                }
+                100% {
+                    transform: translateY(100vh) rotate(720deg) scale(0.5);
+                    opacity: 0;
+                }
+            }
+        `;
+        document.head.appendChild(confettiStyle);
+
+        // ============================================
+        // SCREEN SHAKE EFFECT
+        // ============================================
+        function triggerScreenShake() {
+            const container = document.querySelector('.game-container');
+            container.classList.add('screen-shake');
+            setTimeout(() => container.classList.remove('screen-shake'), 400);
+        }
+
+        // ============================================
+        // BURST PARTICLES ON SCORE
+        // ============================================
+        function createScoreBurst(x, y, score) {
+            const colors = score > 100 ? ['#39ff14', '#05d9e8', '#ffd700'] : ['#39ff14', '#05d9e8'];
+            const particleCount = Math.min(30, Math.floor(score / 10) + 10);
+
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                const angle = (Math.PI * 2 * i) / particleCount;
+                const velocity = Math.random() * 100 + 50;
+                const size = Math.random() * 8 + 4;
+                const color = colors[Math.floor(Math.random() * colors.length)];
+
+                particle.style.cssText = `
+                    position: fixed;
+                    width: ${size}px;
+                    height: ${size}px;
+                    background: ${color};
+                    border-radius: 50%;
+                    left: ${x}px;
+                    top: ${y}px;
+                    pointer-events: none;
+                    z-index: 9999;
+                    box-shadow: 0 0 ${size * 2}px ${color};
+                `;
+
+                document.body.appendChild(particle);
+
+                const destX = x + Math.cos(angle) * velocity;
+                const destY = y + Math.sin(angle) * velocity;
+
+                particle.animate([
+                    { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+                    { transform: `translate(${destX - x}px, ${destY - y}px) scale(0)`, opacity: 0 }
+                ], {
+                    duration: 800,
+                    easing: 'cubic-bezier(0, 0.5, 0.5, 1)'
+                }).onfinish = () => particle.remove();
+            }
+        }
+
+        // Override playHand to add effects
+        const effectsPlayHand = playHand;
+        playHand = async function() {
+            const hadValidHand = detectHand(GameState.selectedTiles);
+            const prevScore = GameState.score;
+
+            await effectsPlayHand();
+
+            if (hadValidHand) {
+                const scoreArea = document.getElementById('score-area');
+                const rect = scoreArea.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+
+                const scoreDiff = GameState.score - prevScore;
+                createScoreBurst(centerX, centerY, scoreDiff);
+
+                if (scoreDiff >= 100) {
+                    triggerScreenShake();
+                }
+
+                // Check for level complete
+                if (GameState.score >= GameState.target && !TutorialState.active) {
+                    setTimeout(() => createConfetti(150), 500);
+                }
+            }
+        };
+
+        // Start particles on load
+        createParticles();
+
+        // Add tile entrance animation
+        const originalRenderTiles = renderTiles;
+        renderTiles = function() {
+            originalRenderTiles();
+            const tiles = document.querySelectorAll('.tile');
+            tiles.forEach((tile, index) => {
+                tile.style.animationDelay = `${index * 0.03}s`;
+                tile.classList.add('tile-enter');
+            });
+        };
+    </script>
+</body>
+</html>
