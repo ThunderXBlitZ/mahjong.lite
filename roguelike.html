@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mahjong Spirits - Roguelike Run</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+
+        /* MAP VIEW */
+        #map-screen {
+            padding: 20px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .story-box {
+            background: rgba(0,0,0,0.5);
+            border: 2px solid #e94560;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .story-box h2 { color: #e94560; margin-bottom: 10px; }
+        .story-box p { color: #ccc; font-style: italic; }
+
+        .map-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .map-node {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+        .map-node:hover:not(.locked):not(.completed) {
+            background: rgba(255,255,255,0.2);
+            border-color: #e94560;
+        }
+        .map-node.current { border-color: #00ff88; box-shadow: 0 0 20px rgba(0,255,136,0.3); }
+        .map-node.completed { opacity: 0.5; }
+        .map-node.locked { opacity: 0.3; cursor: not-allowed; }
+        .node-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+        .node-icon.battle { background: #3498db; }
+        .node-icon.miniboss { background: #e67e22; }
+        .node-icon.boss { background: #e94560; }
+        .node-icon.shop { background: #2ecc71; }
+        .node-info h3 { margin-bottom: 5px; }
+        .node-info p { color: #aaa; font-size: 14px; }
+
+        .player-stats {
+            display: flex;
+            justify-content: space-around;
+            background: rgba(0,0,0,0.5);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .stat { text-align: center; }
+        .stat-value { font-size: 24px; font-weight: bold; color: #00ff88; }
+        .stat-label { font-size: 12px; color: #aaa; }
+
+        /* BATTLE VIEW */
+        #battle-screen { display: none; padding: 10px; }
+        .battle-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 10px;
+            margin-bottom: 10px;
+        }
+        .enemy-info h3 { color: #e94560; }
+        .enemy-power { color: #aaa; font-size: 14px; }
+
+        .game-area {
+            display: grid;
+            grid-template-rows: auto auto 1fr auto;
+            gap: 10px;
+            height: calc(100vh - 100px);
+        }
+        .hand-row {
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        .tile {
+            width: 45px;
+            height: 60px;
+            background: linear-gradient(145deg, #fff, #e0e0e0);
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s;
+            color: #333;
+            border: 2px solid #999;
+        }
+        .tile:hover { transform: translateY(-5px); }
+        .tile.selected { transform: translateY(-10px); border-color: #e94560; }
+        .tile.hidden { background: #2a4a6a; color: transparent; }
+        .tile .suit { font-size: 10px; color: #666; }
+
+        .discard-area {
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            padding: 10px;
+            min-height: 80px;
+        }
+        .discard-area h4 { font-size: 12px; color: #aaa; margin-bottom: 5px; }
+        .discard-tiles { display: flex; gap: 3px; flex-wrap: wrap; }
+        .discard-tiles .tile { width: 35px; height: 45px; font-size: 12px; cursor: default; }
+
+        .center-info {
+            text-align: center;
+            padding: 10px;
+        }
+        .wall-count { font-size: 18px; color: #aaa; }
+        .turn-indicator { font-size: 24px; font-weight: bold; margin: 10px 0; }
+        .turn-indicator.player-turn { color: #00ff88; }
+        .turn-indicator.ai-turn { color: #e94560; }
+
+        .action-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-draw { background: #3498db; color: #fff; }
+        .btn-discard { background: #e94560; color: #fff; }
+        .btn-mahjong { background: #2ecc71; color: #fff; }
+        .btn-back { background: #666; color: #fff; }
+
+        /* CLAIM MODAL */
+        #claim-modal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            border: 3px solid #e94560;
+            border-radius: 15px;
+            padding: 30px;
+            text-align: center;
+            z-index: 100;
+        }
+        #claim-modal h3 { margin-bottom: 15px; }
+        #claim-timer { font-size: 36px; color: #e94560; margin: 10px 0; }
+
+        /* SHOP */
+        #shop-screen { display: none; padding: 20px; max-width: 800px; margin: 0 auto; }
+        .shop-items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin: 20px 0; }
+        .shop-item {
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+        }
+        .shop-item:hover { border-color: #2ecc71; }
+        .shop-item.bought { opacity: 0.3; cursor: not-allowed; }
+        .item-icon { font-size: 40px; margin-bottom: 10px; }
+        .item-name { font-weight: bold; margin-bottom: 5px; }
+        .item-desc { font-size: 12px; color: #aaa; margin-bottom: 10px; }
+        .item-cost { color: #f1c40f; font-weight: bold; }
+
+        /* RESULT */
+        #result-modal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            border: 3px solid #00ff88;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            z-index: 100;
+        }
+        #result-modal.loss { border-color: #e94560; }
+        #result-modal h2 { font-size: 36px; margin-bottom: 20px; }
+
+        .revealed-sets {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin: 5px 0;
+        }
+        .revealed-sets .tile { width: 30px; height: 40px; font-size: 11px; cursor: default; }
+    </style>
+</head>
+<body>
+    <!-- MAP SCREEN -->
+    <div id="map-screen">
+        <div class="story-box">
+            <h2 id="story-title">Chapter 1: The Streets</h2>
+            <p id="story-text">You enter the underground mahjong parlor. The air is thick with smoke and tension. To reach the Dragon Master, you must defeat all who stand in your way...</p>
+        </div>
+
+        <div class="player-stats">
+            <div class="stat">
+                <div class="stat-value" id="stat-hp">3</div>
+                <div class="stat-label">Lives</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="stat-gold">50</div>
+                <div class="stat-label">Gold</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="stat-wins">0</div>
+                <div class="stat-label">Wins</div>
+            </div>
+        </div>
+
+        <div class="map-container" id="map-container"></div>
+    </div>
+
+    <!-- BATTLE SCREEN -->
+    <div id="battle-screen">
+        <div class="battle-header">
+            <button class="btn btn-back" onclick="fleeBattle()">Flee</button>
+            <div class="enemy-info">
+                <h3 id="enemy-name">Street Punk</h3>
+                <div class="enemy-power" id="enemy-power">Basic AI</div>
+            </div>
+            <div id="battle-lives">Lives: <span id="battle-hp">3</span></div>
+        </div>
+
+        <div class="game-area">
+            <div>
+                <div class="discard-area">
+                    <h4>Enemy Discards</h4>
+                    <div class="discard-tiles" id="ai-discards"></div>
+                </div>
+                <div class="revealed-sets" id="ai-revealed"></div>
+                <div class="hand-row" id="ai-hand"></div>
+            </div>
+
+            <div class="center-info">
+                <div class="wall-count">Wall: <span id="wall-count">84</span> tiles</div>
+                <div class="turn-indicator" id="turn-indicator">Your Turn</div>
+            </div>
+
+            <div>
+                <div class="hand-row" id="player-hand"></div>
+                <div class="revealed-sets" id="player-revealed"></div>
+                <div class="discard-area">
+                    <h4>Your Discards</h4>
+                    <div class="discard-tiles" id="player-discards"></div>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn btn-draw" id="btn-draw" onclick="drawTile()">Draw</button>
+                <button class="btn btn-discard" id="btn-discard" onclick="discardTile()" disabled>Discard</button>
+                <button class="btn btn-mahjong" id="btn-mahjong" onclick="declareMahjong()" style="display:none">MAHJONG!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SHOP SCREEN -->
+    <div id="shop-screen">
+        <h2 style="text-align:center; margin-bottom:20px;">Shop</h2>
+        <div class="player-stats">
+            <div class="stat">
+                <div class="stat-value" id="shop-gold">50</div>
+                <div class="stat-label">Gold</div>
+            </div>
+        </div>
+        <div class="shop-items" id="shop-items"></div>
+        <div style="text-align:center">
+            <button class="btn btn-draw" onclick="leaveShop()">Continue</button>
+        </div>
+    </div>
+
+    <!-- CLAIM MODAL -->
+    <div id="claim-modal">
+        <h3>Enemy discarded: <span id="claim-tile-display"></span></h3>
+        <div id="claim-timer">3</div>
+        <p id="claim-options"></p>
+        <div style="margin-top:15px">
+            <button class="btn btn-mahjong" id="btn-claim" onclick="claimTile()">CLAIM</button>
+            <button class="btn btn-back" onclick="skipClaim()">Skip</button>
+        </div>
+    </div>
+
+    <!-- RESULT MODAL -->
+    <div id="result-modal">
+        <h2 id="result-title">Victory!</h2>
+        <p id="result-text">You won the match!</p>
+        <p id="result-reward" style="color:#f1c40f; margin:15px 0;"></p>
+        <button class="btn btn-draw" onclick="closeResult()">Continue</button>
+    </div>
+
+    <script>
+        // ===== GAME STATE =====
+        const RUN = {
+            lives: 3,
+            gold: 50,
+            wins: 0,
+            currentNode: 0,
+            spirits: [],
+            nodes: [
+                { type: 'battle', name: 'Street Punk', desc: 'Basic opponent', ai: 'basic', reward: 20 },
+                { type: 'battle', name: 'Card Sharp', desc: 'Slightly smarter', ai: 'basic', reward: 25 },
+                { type: 'shop', name: 'Black Market', desc: 'Buy upgrades' },
+                { type: 'miniboss', name: 'The Calculator', desc: 'Plays safe, hard to read', ai: 'defensive', reward: 50 },
+                { type: 'battle', name: 'Gambler', desc: 'Unpredictable', ai: 'random', reward: 30 },
+                { type: 'shop', name: 'Secret Shop', desc: 'Rare items' },
+                { type: 'miniboss', name: 'Speed Demon', desc: 'Thinks fast', ai: 'aggressive', reward: 60 },
+                { type: 'boss', name: 'Dragon Master', desc: 'Sees your hand! Starts with a Pung!', ai: 'boss', reward: 200 }
+            ]
+        };
+
+        const BATTLE = {
+            wall: [],
+            playerHand: [],
+            aiHand: [],
+            playerDiscards: [],
+            aiDiscards: [],
+            playerRevealed: [],
+            aiRevealed: [],
+            currentTurn: 'player',
+            phase: 'draw',
+            selectedTile: null,
+            claimTimer: null,
+            currentEnemy: null
+        };
+
+        const SUITS = ['Dots', 'Bams', 'Chars'];
+        const HONORS = ['E', 'S', 'W', 'N', 'R', 'G', 'B'];
+
+        // ===== TILE CREATION =====
+        function createDeck() {
+            const deck = [];
+            SUITS.forEach(suit => {
+                for (let num = 1; num <= 9; num++) {
+                    for (let i = 0; i < 4; i++) {
+                        deck.push({ suit, value: num, id: `${suit}-${num}-${i}` });
+                    }
+                }
+            });
+            HONORS.forEach(honor => {
+                for (let i = 0; i < 4; i++) {
+                    deck.push({ suit: 'Honor', value: honor, id: `Honor-${honor}-${i}` });
+                }
+            });
+            return shuffle(deck);
+        }
+
+        function shuffle(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // ===== MAP RENDERING =====
+        function renderMap() {
+            const container = document.getElementById('map-container');
+            container.innerHTML = '';
+
+            RUN.nodes.forEach((node, i) => {
+                const div = document.createElement('div');
+                div.className = 'map-node';
+                if (i < RUN.currentNode) div.classList.add('completed');
+                else if (i === RUN.currentNode) div.classList.add('current');
+                else div.classList.add('locked');
+
+                const iconClass = node.type === 'shop' ? 'shop' :
+                                  node.type === 'miniboss' ? 'miniboss' :
+                                  node.type === 'boss' ? 'boss' : 'battle';
+                const icon = node.type === 'shop' ? '🛒' :
+                             node.type === 'miniboss' ? '👹' :
+                             node.type === 'boss' ? '🐉' : '⚔️';
+
+                div.innerHTML = `
+                    <div class="node-icon ${iconClass}">${icon}</div>
+                    <div class="node-info">
+                        <h3>${node.name}</h3>
+                        <p>${node.desc}</p>
+                    </div>
+                `;
+
+                if (i === RUN.currentNode) {
+                    div.onclick = () => enterNode(node);
+                }
+                container.appendChild(div);
+            });
+
+            updateStats();
+        }
+
+        function updateStats() {
+            document.getElementById('stat-hp').textContent = RUN.lives;
+            document.getElementById('stat-gold').textContent = RUN.gold;
+            document.getElementById('stat-wins').textContent = RUN.wins;
+        }
+
+        // ===== NODE ENTRY =====
+        function enterNode(node) {
+            if (node.type === 'shop') {
+                openShop();
+            } else {
+                startBattle(node);
+            }
+        }
+
+        // ===== BATTLE =====
+        function startBattle(enemy) {
+            BATTLE.currentEnemy = enemy;
+            BATTLE.wall = createDeck();
+            BATTLE.playerHand = [];
+            BATTLE.aiHand = [];
+            BATTLE.playerDiscards = [];
+            BATTLE.aiDiscards = [];
+            BATTLE.playerRevealed = [];
+            BATTLE.aiRevealed = [];
+            BATTLE.currentTurn = 'player';
+            BATTLE.phase = 'draw';
+            BATTLE.selectedTile = null;
+
+            // Deal 13 tiles each
+            for (let i = 0; i < 13; i++) {
+                BATTLE.playerHand.push(BATTLE.wall.pop());
+                BATTLE.aiHand.push(BATTLE.wall.pop());
+            }
+
+            // Boss starts with a Pung
+            if (enemy.ai === 'boss') {
+                const tile = BATTLE.aiHand[0];
+                const matching = BATTLE.wall.filter(t => t.suit === tile.suit && t.value === tile.value);
+                if (matching.length >= 2) {
+                    BATTLE.aiRevealed.push([tile, matching[0], matching[1]]);
+                    BATTLE.aiHand.splice(0, 1);
+                    BATTLE.wall = BATTLE.wall.filter(t => t !== matching[0] && t !== matching[1]);
+                    // AI draws to have 13
+                    while (BATTLE.aiHand.length < 10) {
+                        BATTLE.aiHand.push(BATTLE.wall.pop());
+                    }
+                }
+            }
+
+            sortHand(BATTLE.playerHand);
+            sortHand(BATTLE.aiHand);
+
+            document.getElementById('map-screen').style.display = 'none';
+            document.getElementById('battle-screen').style.display = 'block';
+            document.getElementById('enemy-name').textContent = enemy.name;
+            document.getElementById('enemy-power').textContent = enemy.desc;
+            document.getElementById('battle-hp').textContent = RUN.lives;
+
+            renderBattle();
+        }
+
+        function sortHand(hand) {
+            hand.sort((a, b) => {
+                if (a.suit !== b.suit) return a.suit.localeCompare(b.suit);
+                if (typeof a.value === 'number' && typeof b.value === 'number') return a.value - b.value;
+                return String(a.value).localeCompare(String(b.value));
+            });
+        }
+
+        function renderBattle() {
+            const isBoss = BATTLE.currentEnemy?.ai === 'boss';
+
+            // Player hand
+            const playerDiv = document.getElementById('player-hand');
+            playerDiv.innerHTML = '';
+            BATTLE.playerHand.forEach((tile, i) => {
+                const el = createTileElement(tile, false);
+                el.onclick = () => selectTile(i);
+                if (BATTLE.selectedTile === i) el.classList.add('selected');
+                playerDiv.appendChild(el);
+            });
+
+            // AI hand (hidden unless boss)
+            const aiDiv = document.getElementById('ai-hand');
+            aiDiv.innerHTML = '';
+            BATTLE.aiHand.forEach(tile => {
+                const el = createTileElement(tile, !isBoss);
+                aiDiv.appendChild(el);
+            });
+
+            // Discards
+            renderDiscards('player-discards', BATTLE.playerDiscards);
+            renderDiscards('ai-discards', BATTLE.aiDiscards);
+
+            // Revealed sets
+            renderRevealed('player-revealed', BATTLE.playerRevealed);
+            renderRevealed('ai-revealed', BATTLE.aiRevealed);
+
+            // Wall count
+            document.getElementById('wall-count').textContent = BATTLE.wall.length;
+
+            // Turn indicator
+            const turnEl = document.getElementById('turn-indicator');
+            turnEl.textContent = BATTLE.currentTurn === 'player' ? 'Your Turn' : 'Enemy Turn';
+            turnEl.className = 'turn-indicator ' + (BATTLE.currentTurn === 'player' ? 'player-turn' : 'ai-turn');
+
+            // Buttons
+            document.getElementById('btn-draw').disabled = BATTLE.phase !== 'draw' || BATTLE.currentTurn !== 'player';
+            document.getElementById('btn-discard').disabled = BATTLE.phase !== 'discard' || BATTLE.selectedTile === null;
+
+            // Check mahjong
+            const canMahjong = BATTLE.playerHand.length === 14 && checkWin(BATTLE.playerHand, BATTLE.playerRevealed);
+            document.getElementById('btn-mahjong').style.display = canMahjong ? 'inline-block' : 'none';
+        }
+
+        function createTileElement(tile, hidden) {
+            const el = document.createElement('div');
+            el.className = 'tile' + (hidden ? ' hidden' : '');
+            if (!hidden) {
+                el.innerHTML = `<span>${tile.value}</span><span class="suit">${tile.suit}</span>`;
+            }
+            return el;
+        }
+
+        function renderDiscards(id, tiles) {
+            const div = document.getElementById(id);
+            div.innerHTML = '';
+            tiles.forEach(tile => {
+                div.appendChild(createTileElement(tile, false));
+            });
+        }
+
+        function renderRevealed(id, sets) {
+            const div = document.getElementById(id);
+            div.innerHTML = '';
+            sets.forEach(set => {
+                set.forEach(tile => {
+                    div.appendChild(createTileElement(tile, false));
+                });
+            });
+        }
+
+        // ===== PLAYER ACTIONS =====
+        function selectTile(index) {
+            if (BATTLE.phase !== 'discard') return;
+            BATTLE.selectedTile = BATTLE.selectedTile === index ? null : index;
+            renderBattle();
+        }
+
+        function drawTile() {
+            if (BATTLE.phase !== 'draw' || BATTLE.wall.length === 0) return;
+            BATTLE.playerHand.push(BATTLE.wall.pop());
+            sortHand(BATTLE.playerHand);
+            BATTLE.phase = 'discard';
+            renderBattle();
+        }
+
+        function discardTile() {
+            if (BATTLE.selectedTile === null) return;
+            const tile = BATTLE.playerHand.splice(BATTLE.selectedTile, 1)[0];
+            BATTLE.playerDiscards.push(tile);
+            BATTLE.selectedTile = null;
+            BATTLE.phase = 'draw';
+            BATTLE.currentTurn = 'ai';
+            renderBattle();
+
+            // Check if AI can claim
+            setTimeout(() => aiTurn(), 800);
+        }
+
+        function declareMahjong() {
+            endBattle(true);
+        }
+
+        // ===== AI TURN =====
+        function aiTurn() {
+            if (BATTLE.wall.length === 0) {
+                endBattle(false, 'draw');
+                return;
+            }
+
+            // AI draws
+            BATTLE.aiHand.push(BATTLE.wall.pop());
+            sortHand(BATTLE.aiHand);
+
+            // Check AI win
+            if (checkWin(BATTLE.aiHand, BATTLE.aiRevealed)) {
+                setTimeout(() => endBattle(false), 500);
+                return;
+            }
+
+            // AI discards based on personality
+            let discardIndex = aiChooseDiscard();
+            const tile = BATTLE.aiHand.splice(discardIndex, 1)[0];
+            BATTLE.aiDiscards.push(tile);
+
+            // Check if player can claim
+            const canPung = countMatching(BATTLE.playerHand, tile) >= 2;
+            const canKong = countMatching(BATTLE.playerHand, tile) >= 3;
+
+            if (canPung || canKong) {
+                showClaimModal(tile, canPung, canKong);
+            } else {
+                BATTLE.currentTurn = 'player';
+                BATTLE.phase = 'draw';
+                renderBattle();
+            }
+        }
+
+        function aiChooseDiscard() {
+            const hand = BATTLE.aiHand;
+            const ai = BATTLE.currentEnemy?.ai || 'basic';
+
+            // Count occurrences
+            const counts = {};
+            hand.forEach((t, i) => {
+                const key = `${t.suit}-${t.value}`;
+                if (!counts[key]) counts[key] = [];
+                counts[key].push(i);
+            });
+
+            // Find singles (tiles with count 1)
+            const singles = [];
+            const doubles = [];
+            Object.values(counts).forEach(indices => {
+                if (indices.length === 1) singles.push(indices[0]);
+                else if (indices.length === 2) doubles.push(indices[0]);
+            });
+
+            if (ai === 'defensive') {
+                // Defensive: discard singles, prefer honors
+                const honorSingles = singles.filter(i => hand[i].suit === 'Honor');
+                if (honorSingles.length > 0) return honorSingles[0];
+            }
+
+            if (ai === 'aggressive' || ai === 'boss') {
+                // Aggressive: quick decisions
+                if (singles.length > 0) return singles[Math.floor(Math.random() * singles.length)];
+            }
+
+            if (ai === 'random') {
+                return Math.floor(Math.random() * hand.length);
+            }
+
+            // Default: discard a single if possible
+            if (singles.length > 0) return singles[0];
+            if (doubles.length > 0) return doubles[0];
+            return hand.length - 1;
+        }
+
+        function countMatching(hand, tile) {
+            return hand.filter(t => t.suit === tile.suit && t.value === tile.value).length;
+        }
+
+        // ===== CLAIM SYSTEM =====
+        function showClaimModal(tile, canPung, canKong) {
+            BATTLE.claimableTile = tile;
+            document.getElementById('claim-tile-display').textContent = `${tile.value} ${tile.suit}`;
+            document.getElementById('claim-options').textContent = canKong ? 'You can KONG!' : 'You can PUNG!';
+            document.getElementById('claim-modal').style.display = 'block';
+
+            let timer = 3;
+            document.getElementById('claim-timer').textContent = timer;
+            BATTLE.claimTimer = setInterval(() => {
+                timer--;
+                document.getElementById('claim-timer').textContent = timer;
+                if (timer <= 0) {
+                    skipClaim();
+                }
+            }, 1000);
+        }
+
+        function claimTile() {
+            clearInterval(BATTLE.claimTimer);
+            document.getElementById('claim-modal').style.display = 'none';
+
+            const tile = BATTLE.claimableTile;
+            const matching = BATTLE.playerHand.filter(t => t.suit === tile.suit && t.value === tile.value);
+
+            // Remove from discards
+            BATTLE.aiDiscards.pop();
+
+            // Create revealed set
+            if (matching.length >= 3) {
+                // Kong
+                BATTLE.playerRevealed.push([tile, ...matching.slice(0, 3)]);
+                BATTLE.playerHand = BATTLE.playerHand.filter(t => !(t.suit === tile.suit && t.value === tile.value));
+            } else {
+                // Pung
+                BATTLE.playerRevealed.push([tile, matching[0], matching[1]]);
+                let removed = 0;
+                BATTLE.playerHand = BATTLE.playerHand.filter(t => {
+                    if (removed < 2 && t.suit === tile.suit && t.value === tile.value) {
+                        removed++;
+                        return false;
+                    }
+                    return true;
+                });
+            }
+
+            BATTLE.currentTurn = 'player';
+            BATTLE.phase = 'discard';
+            renderBattle();
+        }
+
+        function skipClaim() {
+            clearInterval(BATTLE.claimTimer);
+            document.getElementById('claim-modal').style.display = 'none';
+            BATTLE.currentTurn = 'player';
+            BATTLE.phase = 'draw';
+            renderBattle();
+        }
+
+        // ===== WIN DETECTION =====
+        function checkWin(hand, revealed) {
+            const total = hand.length + revealed.length * 3;
+            if (total !== 14) return false;
+
+            const tiles = [...hand];
+            const setsNeeded = 4 - revealed.length;
+
+            return canFormSetsAndPair(tiles, setsNeeded);
+        }
+
+        function canFormSetsAndPair(tiles, setsNeeded) {
+            if (tiles.length === 0) return setsNeeded === 0;
+            if (tiles.length === 2 && setsNeeded === 0) {
+                return tiles[0].suit === tiles[1].suit && tiles[0].value === tiles[1].value;
+            }
+
+            // Try pair
+            if (setsNeeded === 0) {
+                for (let i = 0; i < tiles.length - 1; i++) {
+                    if (tiles[i].suit === tiles[i+1].suit && tiles[i].value === tiles[i+1].value) {
+                        const remaining = [...tiles];
+                        remaining.splice(i, 2);
+                        if (remaining.length === 0) return true;
+                    }
+                }
+                return false;
+            }
+
+            // Try pung
+            if (tiles.length >= 3) {
+                const t = tiles[0];
+                const matches = tiles.filter(x => x.suit === t.suit && x.value === t.value);
+                if (matches.length >= 3) {
+                    const remaining = [...tiles];
+                    let removed = 0;
+                    const newRemaining = remaining.filter(x => {
+                        if (removed < 3 && x.suit === t.suit && x.value === t.value) {
+                            removed++;
+                            return false;
+                        }
+                        return true;
+                    });
+                    if (canFormSetsAndPair(newRemaining, setsNeeded - 1)) return true;
+                }
+
+                // Try chow (sequential)
+                if (t.suit !== 'Honor' && typeof t.value === 'number' && t.value <= 7) {
+                    const t2 = tiles.find(x => x.suit === t.suit && x.value === t.value + 1);
+                    const t3 = tiles.find(x => x.suit === t.suit && x.value === t.value + 2);
+                    if (t2 && t3) {
+                        const remaining = [...tiles];
+                        remaining.splice(remaining.indexOf(t), 1);
+                        remaining.splice(remaining.indexOf(t2), 1);
+                        remaining.splice(remaining.indexOf(t3), 1);
+                        if (canFormSetsAndPair(remaining, setsNeeded - 1)) return true;
+                    }
+                }
+            }
+
+            // Try starting with pair if we still need sets
+            for (let i = 0; i < tiles.length - 1; i++) {
+                if (tiles[i].suit === tiles[i+1].suit && tiles[i].value === tiles[i+1].value) {
+                    const remaining = [...tiles];
+                    remaining.splice(i, 2);
+                    if (canFormSetsAndPair(remaining, setsNeeded)) return true;
+                    break;
+                }
+            }
+
+            return false;
+        }
+
+        // ===== BATTLE END =====
+        function endBattle(playerWon, reason) {
+            const modal = document.getElementById('result-modal');
+            const title = document.getElementById('result-title');
+            const text = document.getElementById('result-text');
+            const reward = document.getElementById('result-reward');
+
+            if (playerWon) {
+                title.textContent = 'Victory!';
+                text.textContent = `You defeated ${BATTLE.currentEnemy.name}!`;
+                reward.textContent = `+${BATTLE.currentEnemy.reward} Gold`;
+                RUN.gold += BATTLE.currentEnemy.reward;
+                RUN.wins++;
+                modal.classList.remove('loss');
+            } else if (reason === 'draw') {
+                title.textContent = 'Draw';
+                text.textContent = 'Wall exhausted. No winner.';
+                reward.textContent = '';
+                modal.classList.add('loss');
+            } else {
+                title.textContent = 'Defeat';
+                text.textContent = `${BATTLE.currentEnemy.name} completed Mahjong!`;
+                reward.textContent = '-1 Life';
+                RUN.lives--;
+                modal.classList.add('loss');
+            }
+
+            modal.style.display = 'block';
+        }
+
+        function closeResult() {
+            document.getElementById('result-modal').style.display = 'none';
+            document.getElementById('battle-screen').style.display = 'none';
+            document.getElementById('map-screen').style.display = 'block';
+
+            if (RUN.lives <= 0) {
+                alert('Game Over! You ran out of lives.');
+                resetRun();
+                return;
+            }
+
+            RUN.currentNode++;
+            if (RUN.currentNode >= RUN.nodes.length) {
+                alert('Congratulations! You defeated the Dragon Master and won the run!');
+                resetRun();
+                return;
+            }
+
+            renderMap();
+        }
+
+        function fleeBattle() {
+            if (confirm('Flee the battle? You will lose a life.')) {
+                RUN.lives--;
+                document.getElementById('battle-screen').style.display = 'none';
+                document.getElementById('map-screen').style.display = 'block';
+                if (RUN.lives <= 0) {
+                    alert('Game Over!');
+                    resetRun();
+                }
+                renderMap();
+            }
+        }
+
+        function resetRun() {
+            RUN.lives = 3;
+            RUN.gold = 50;
+            RUN.wins = 0;
+            RUN.currentNode = 0;
+            RUN.spirits = [];
+            renderMap();
+        }
+
+        // ===== SHOP =====
+        const SHOP_ITEMS = [
+            { name: 'Extra Life', desc: '+1 Life', cost: 30, effect: () => RUN.lives++ },
+            { name: 'Lucky Draw', desc: 'Start with 14 tiles', cost: 40, effect: () => RUN.spirits.push('lucky') },
+            { name: 'Tile Sense', desc: 'See 3 wall tiles', cost: 25, effect: () => RUN.spirits.push('sense') },
+            { name: 'Quick Hands', desc: '+2s claim time', cost: 20, effect: () => RUN.spirits.push('quick') },
+            { name: 'Gold Rush', desc: '+50% battle rewards', cost: 35, effect: () => RUN.spirits.push('gold') },
+            { name: 'Heal', desc: '+1 Life', cost: 25, effect: () => RUN.lives++ }
+        ];
+
+        function openShop() {
+            document.getElementById('map-screen').style.display = 'none';
+            document.getElementById('shop-screen').style.display = 'block';
+            document.getElementById('shop-gold').textContent = RUN.gold;
+
+            const container = document.getElementById('shop-items');
+            container.innerHTML = '';
+
+            // Pick 3 random items
+            const items = shuffle([...SHOP_ITEMS]).slice(0, 3);
+            items.forEach((item, i) => {
+                const div = document.createElement('div');
+                div.className = 'shop-item';
+                div.innerHTML = `
+                    <div class="item-icon">🎴</div>
+                    <div class="item-name">${item.name}</div>
+                    <div class="item-desc">${item.desc}</div>
+                    <div class="item-cost">${item.cost} Gold</div>
+                `;
+                div.onclick = () => buyItem(item, div);
+                container.appendChild(div);
+            });
+        }
+
+        function buyItem(item, el) {
+            if (RUN.gold < item.cost || el.classList.contains('bought')) return;
+            RUN.gold -= item.cost;
+            item.effect();
+            el.classList.add('bought');
+            document.getElementById('shop-gold').textContent = RUN.gold;
+            updateStats();
+        }
+
+        function leaveShop() {
+            document.getElementById('shop-screen').style.display = 'none';
+            document.getElementById('map-screen').style.display = 'block';
+            RUN.currentNode++;
+            renderMap();
+        }
+
+        // ===== INIT =====
+        renderMap();
+    </script>
+</body>
+</html>

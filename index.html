@@ -107,6 +107,30 @@
             box-shadow: 0 0 30px rgba(255, 215, 0, 0.4);
         }
 
+        .btn-roguelike {
+            background: linear-gradient(135deg, #9b59b6, #8e44ad);
+            color: #fff;
+            box-shadow: 0 0 30px rgba(155, 89, 182, 0.4);
+        }
+
+        .btn-speed {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: #fff;
+            box-shadow: 0 0 30px rgba(231, 76, 60, 0.4);
+        }
+
+        .btn-daily {
+            background: linear-gradient(135deg, #f39c12, #d68910);
+            color: #000;
+            box-shadow: 0 0 30px rgba(243, 156, 18, 0.4);
+        }
+
+        .btn-puzzle {
+            background: linear-gradient(135deg, #27ae60, #1e8449);
+            color: #fff;
+            box-shadow: 0 0 30px rgba(39, 174, 96, 0.4);
+        }
+
         .btn:hover {
             transform: scale(1.08) translateY(-3px);
         }
@@ -114,6 +138,11 @@
         .btn-play:hover { box-shadow: 0 0 50px rgba(255, 42, 109, 0.6); }
         .btn-versus:hover { box-shadow: 0 0 50px rgba(5, 217, 232, 0.6); }
         .btn-tutorial:hover { box-shadow: 0 0 50px rgba(255, 215, 0, 0.6); }
+        .btn-roguelike:hover { box-shadow: 0 0 50px rgba(155, 89, 182, 0.6); }
+        .btn-speed:hover { box-shadow: 0 0 50px rgba(231, 76, 60, 0.6); }
+        .btn-daily:hover { box-shadow: 0 0 50px rgba(243, 156, 18, 0.6); }
+        .btn-puzzle:hover { box-shadow: 0 0 50px rgba(39, 174, 96, 0.6); }
+        .btn-zen:hover { box-shadow: 0 0 50px rgba(167, 139, 250, 0.6); }
 
         .desc {
             font-size: 0.7em;
@@ -138,6 +167,26 @@
             <div>
                 <a href="versus.html" class="btn btn-versus">1v1 Versus</a>
                 <div class="desc">Race to Mahjong against AI</div>
+            </div>
+            <div>
+                <a href="roguelike.html" class="btn btn-roguelike">Story Mode</a>
+                <div class="desc">Defeat the Dragon Master</div>
+            </div>
+            <div>
+                <a href="speed.html" class="btn btn-speed">Speed Mode</a>
+                <div class="desc">30 seconds per turn</div>
+            </div>
+            <div>
+                <a href="daily.html" class="btn btn-daily">Daily Challenge</a>
+                <div class="desc">Same puzzle for everyone</div>
+            </div>
+            <div>
+                <a href="puzzle.html" class="btn btn-puzzle">Puzzle Mode</a>
+                <div class="desc">10 tile puzzles</div>
+            </div>
+            <div>
+                <a href="standard.html?zen=true" class="btn btn-zen" style="background: linear-gradient(135deg, #a78bfa, #8b5cf6); color: #fff; box-shadow: 0 0 30px rgba(167, 139, 250, 0.4);">Zen Mode</a>
+                <div class="desc">Relaxed play, no game over</div>
             </div>
             <div>
                 <a href="standard.html#tutorial" class="btn btn-tutorial" id="btn-tutorial">Tutorial</a>

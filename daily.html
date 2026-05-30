@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Challenge - Mahjong Spirits</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0a1628 0%, #1a2a4a 50%, #0d1a2d 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 10px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 10px;
+            margin-bottom: 10px;
+        }
+        .header h1 { color: #ffd700; }
+        .date { color: #aaa; font-size: 0.9em; }
+        .back-btn {
+            padding: 8px 20px;
+            background: #666;
+            border: none;
+            border-radius: 5px;
+            color: #fff;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .stats-row {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-bottom: 10px;
+            padding: 10px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+        }
+        .stat { text-align: center; }
+        .stat-value { font-size: 1.5em; font-weight: bold; color: #ffd700; }
+        .stat-label { font-size: 0.8em; color: #aaa; }
+
+        .game-area {
+            display: grid;
+            grid-template-rows: auto auto 1fr auto;
+            gap: 8px;
+            height: calc(100vh - 200px);
+        }
+
+        .hand-row { display: flex; justify-content: center; gap: 4px; flex-wrap: wrap; }
+        .tile {
+            width: 42px; height: 56px;
+            background: linear-gradient(145deg, #fff, #e0e0e0);
+            border-radius: 5px;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            font-weight: bold; cursor: pointer;
+            transition: transform 0.1s;
+            color: #333; border: 2px solid #999;
+        }
+        .tile:hover { transform: translateY(-5px); }
+        .tile.selected { transform: translateY(-10px); border-color: #ffd700; }
+        .tile.hidden { background: #2a3a5a; color: transparent; }
+        .tile .suit { font-size: 9px; color: #666; }
+
+        .discard-area {
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            padding: 8px;
+            min-height: 60px;
+        }
+        .discard-area h4 { font-size: 11px; color: #aaa; margin-bottom: 4px; }
+        .discard-tiles { display: flex; gap: 2px; flex-wrap: wrap; }
+        .discard-tiles .tile { width: 32px; height: 42px; font-size: 11px; cursor: default; }
+
+        .center-info { text-align: center; }
+        .wall-count { color: #aaa; }
+        .turn-indicator { font-size: 1.5em; font-weight: bold; margin: 5px 0; }
+        .turn-indicator.player { color: #ffd700; }
+        .turn-indicator.ai { color: #ff6666; }
+
+        .action-buttons { display: flex; justify-content: center; gap: 10px; }
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-draw { background: #3498db; color: #fff; }
+        .btn-discard { background: #e94560; color: #fff; }
+        .btn-mahjong { background: #2ecc71; color: #fff; }
+
+        .revealed-sets { display: flex; gap: 8px; justify-content: center; margin: 4px 0; }
+        .revealed-sets .tile { width: 28px; height: 36px; font-size: 10px; cursor: default; }
+
+        #claim-modal, #result-modal, #leaderboard-modal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            border: 3px solid #ffd700;
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            z-index: 100;
+            min-width: 300px;
+        }
+
+        .leaderboard { margin: 20px 0; text-align: left; }
+        .leaderboard-entry {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px;
+            border-bottom: 1px solid #333;
+        }
+        .leaderboard-entry.current { background: rgba(255,215,0,0.2); }
+        .rank { width: 30px; color: #ffd700; }
+        .name { flex: 1; }
+        .lb-score { color: #ffd700; font-weight: bold; }
+
+        .already-played {
+            text-align: center;
+            padding: 40px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 15px;
+            margin-top: 50px;
+        }
+        .already-played h2 { color: #ffd700; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <a href="index.html" class="back-btn">Back</a>
+        <div>
+            <h1>Daily Challenge</h1>
+            <div class="date" id="date-display"></div>
+        </div>
+        <button class="back-btn" onclick="showLeaderboard()">Scores</button>
+    </div>
+
+    <div id="game-container">
+        <div class="stats-row">
+            <div class="stat">
+                <div class="stat-value" id="turns-count">0</div>
+                <div class="stat-label">Turns</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="claims-count">0</div>
+                <div class="stat-label">Claims</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="score-display">0</div>
+                <div class="stat-label">Score</div>
+            </div>
+        </div>
+
+        <div class="game-area">
+            <div>
+                <div class="discard-area">
+                    <h4>AI Discards</h4>
+                    <div class="discard-tiles" id="ai-discards"></div>
+                </div>
+                <div class="revealed-sets" id="ai-revealed"></div>
+                <div class="hand-row" id="ai-hand"></div>
+            </div>
+
+            <div class="center-info">
+                <div class="wall-count">Wall: <span id="wall-count">84</span></div>
+                <div class="turn-indicator" id="turn-indicator">Your Turn</div>
+            </div>
+
+            <div>
+                <div class="hand-row" id="player-hand"></div>
+                <div class="revealed-sets" id="player-revealed"></div>
+                <div class="discard-area">
+                    <h4>Your Discards</h4>
+                    <div class="discard-tiles" id="player-discards"></div>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn btn-draw" id="btn-draw" onclick="drawTile()">Draw</button>
+                <button class="btn btn-discard" id="btn-discard" onclick="discardTile()" disabled>Discard</button>
+                <button class="btn btn-mahjong" id="btn-mahjong" onclick="declareMahjong()" style="display:none">MAHJONG!</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="already-played" class="already-played" style="display:none;">
+        <h2>Already Played Today!</h2>
+        <p>Come back tomorrow for a new challenge.</p>
+        <p style="margin-top:20px; color:#ffd700;">Your score: <span id="prev-score">0</span></p>
+        <button class="btn btn-draw" style="margin-top:20px;" onclick="showLeaderboard()">View Leaderboard</button>
+    </div>
+
+    <div id="claim-modal">
+        <h3>AI discarded: <span id="claim-tile"></span></h3>
+        <p id="claim-type"></p>
+        <button class="btn btn-mahjong" onclick="claimTile()">CLAIM (+50 pts)</button>
+        <button class="btn" style="background:#666" onclick="skipClaim()">Skip</button>
+    </div>
+
+    <div id="result-modal">
+        <h2 id="result-title">Game Over</h2>
+        <p id="result-text"></p>
+        <p style="margin-top:15px; font-size:1.5em; color:#ffd700;">Score: <span id="final-score">0</span></p>
+        <input type="text" id="name-input" placeholder="Enter name" maxlength="10"
+               style="margin-top:15px; padding:10px; border-radius:5px; border:none; font-size:1em;">
+        <button class="btn btn-draw" style="margin-top:15px;" onclick="submitScore()">Submit Score</button>
+    </div>
+
+    <div id="leaderboard-modal">
+        <h2 style="color:#ffd700;">Leaderboard</h2>
+        <div class="leaderboard" id="leaderboard"></div>
+        <button class="btn btn-draw" onclick="closeLeaderboard()">Close</button>
+    </div>
+
+    <script>
+        // Seeded random for daily consistency
+        function seededRandom(seed) {
+            const x = Math.sin(seed++) * 10000;
+            return x - Math.floor(x);
+        }
+
+        function getDaySeed() {
+            const d = new Date();
+            return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+        }
+
+        function getTodayKey() {
+            const d = new Date();
+            return `daily-${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+        }
+
+        const SUITS = ['Dots', 'Bams', 'Chars'];
+        const HONORS = ['E', 'S', 'W', 'N', 'R', 'G', 'B'];
+
+        const Game = {
+            wall: [], playerHand: [], aiHand: [],
+            playerDiscards: [], aiDiscards: [],
+            playerRevealed: [], aiRevealed: [],
+            turn: 'player', phase: 'draw',
+            selected: null, claimableTile: null,
+            turns: 0, claims: 0, score: 0,
+            seed: getDaySeed()
+        };
+
+        function seededShuffle(arr, seed) {
+            const result = [...arr];
+            for (let i = result.length - 1; i > 0; i--) {
+                seed++;
+                const j = Math.floor(seededRandom(seed) * (i + 1));
+                [result[i], result[j]] = [result[j], result[i]];
+            }
+            return result;
+        }
+
+        function createDeck() {
+            const deck = [];
+            SUITS.forEach(s => {
+                for (let n = 1; n <= 9; n++) {
+                    for (let i = 0; i < 4; i++) deck.push({ suit: s, value: n, id: `${s}-${n}-${i}` });
+                }
+            });
+            HONORS.forEach(h => {
+                for (let i = 0; i < 4; i++) deck.push({ suit: 'Honor', value: h, id: `H-${h}-${i}` });
+            });
+            return seededShuffle(deck, Game.seed);
+        }
+
+        function init() {
+            const d = new Date();
+            document.getElementById('date-display').textContent = d.toDateString();
+
+            // Check if already played today
+            const todayKey = getTodayKey();
+            const played = localStorage.getItem(todayKey);
+            if (played) {
+                document.getElementById('game-container').style.display = 'none';
+                document.getElementById('already-played').style.display = 'block';
+                document.getElementById('prev-score').textContent = played;
+                return;
+            }
+
+            startGame();
+        }
+
+        function startGame() {
+            Game.wall = createDeck();
+            Game.playerHand = []; Game.aiHand = [];
+            Game.playerDiscards = []; Game.aiDiscards = [];
+            Game.playerRevealed = []; Game.aiRevealed = [];
+            Game.turn = 'player'; Game.phase = 'draw';
+            Game.selected = null;
+            Game.turns = 0; Game.claims = 0; Game.score = 0;
+
+            for (let i = 0; i < 13; i++) {
+                Game.playerHand.push(Game.wall.pop());
+                Game.aiHand.push(Game.wall.pop());
+            }
+            sortHand(Game.playerHand);
+            sortHand(Game.aiHand);
+
+            render();
+        }
+
+        function sortHand(h) {
+            h.sort((a, b) => {
+                if (a.suit !== b.suit) return a.suit.localeCompare(b.suit);
+                return String(a.value).localeCompare(String(b.value));
+            });
+        }
+
+        function render() {
+            const ph = document.getElementById('player-hand');
+            ph.innerHTML = '';
+            Game.playerHand.forEach((t, i) => {
+                const el = tileEl(t);
+                el.onclick = () => selectTile(i);
+                if (Game.selected === i) el.classList.add('selected');
+                ph.appendChild(el);
+            });
+
+            const ah = document.getElementById('ai-hand');
+            ah.innerHTML = '';
+            Game.aiHand.forEach(t => ah.appendChild(tileEl(t, true)));
+
+            renderDiscards('player-discards', Game.playerDiscards);
+            renderDiscards('ai-discards', Game.aiDiscards);
+            renderRevealed('player-revealed', Game.playerRevealed);
+            renderRevealed('ai-revealed', Game.aiRevealed);
+
+            document.getElementById('wall-count').textContent = Game.wall.length;
+            document.getElementById('turns-count').textContent = Game.turns;
+            document.getElementById('claims-count').textContent = Game.claims;
+            document.getElementById('score-display').textContent = Game.score;
+
+            const ti = document.getElementById('turn-indicator');
+            ti.textContent = Game.turn === 'player' ? 'Your Turn' : 'AI Turn';
+            ti.className = 'turn-indicator ' + Game.turn;
+
+            document.getElementById('btn-draw').disabled = Game.phase !== 'draw' || Game.turn !== 'player';
+            document.getElementById('btn-discard').disabled = Game.phase !== 'discard' || Game.selected === null;
+
+            const canMj = Game.playerHand.length === 14 && checkWin(Game.playerHand, Game.playerRevealed);
+            document.getElementById('btn-mahjong').style.display = canMj ? 'inline-block' : 'none';
+        }
+
+        function tileEl(t, hidden = false) {
+            const el = document.createElement('div');
+            el.className = 'tile' + (hidden ? ' hidden' : '');
+            if (!hidden) el.innerHTML = `<span>${t.value}</span><span class="suit">${t.suit}</span>`;
+            return el;
+        }
+
+        function renderDiscards(id, tiles) {
+            const d = document.getElementById(id);
+            d.innerHTML = '';
+            tiles.forEach(t => d.appendChild(tileEl(t)));
+        }
+
+        function renderRevealed(id, sets) {
+            const d = document.getElementById(id);
+            d.innerHTML = '';
+            sets.forEach(s => s.forEach(t => d.appendChild(tileEl(t))));
+        }
+
+        function selectTile(i) {
+            if (Game.phase !== 'discard') return;
+            Game.selected = Game.selected === i ? null : i;
+            render();
+        }
+
+        function drawTile() {
+            if (Game.phase !== 'draw' || Game.wall.length === 0) return;
+            Game.playerHand.push(Game.wall.pop());
+            sortHand(Game.playerHand);
+            Game.phase = 'discard';
+            render();
+        }
+
+        function discardTile() {
+            if (Game.selected === null) return;
+            Game.turns++;
+            const tile = Game.playerHand.splice(Game.selected, 1)[0];
+            Game.playerDiscards.push(tile);
+            Game.selected = null;
+            Game.turn = 'ai';
+            Game.phase = 'draw';
+            render();
+            setTimeout(aiTurn, 500);
+        }
+
+        function declareMahjong() {
+            // Bonus: fewer turns = more points
+            const turnBonus = Math.max(0, 100 - Game.turns * 2);
+            const claimBonus = Game.claims * 50;
+            const winBonus = 500;
+            const concealedBonus = Game.playerRevealed.length === 0 ? 200 : 0;
+            Game.score = winBonus + turnBonus + claimBonus + concealedBonus;
+            endGame(true);
+        }
+
+        function aiTurn() {
+            if (Game.wall.length === 0) { endGame(false, 'draw'); return; }
+
+            Game.aiHand.push(Game.wall.pop());
+            sortHand(Game.aiHand);
+
+            if (checkWin(Game.aiHand, Game.aiRevealed)) {
+                setTimeout(() => endGame(false), 300);
+                return;
+            }
+
+            // AI discards
+            const counts = {};
+            Game.aiHand.forEach((t, i) => {
+                const k = `${t.suit}-${t.value}`;
+                if (!counts[k]) counts[k] = [];
+                counts[k].push(i);
+            });
+            let idx = Game.aiHand.length - 1;
+            for (const [k, arr] of Object.entries(counts)) {
+                if (arr.length === 1) { idx = arr[0]; break; }
+            }
+
+            const tile = Game.aiHand.splice(idx, 1)[0];
+            Game.aiDiscards.push(tile);
+
+            const cnt = Game.playerHand.filter(t => t.suit === tile.suit && t.value === tile.value).length;
+            if (cnt >= 2) {
+                Game.claimableTile = tile;
+                document.getElementById('claim-tile').textContent = `${tile.value} ${tile.suit}`;
+                document.getElementById('claim-type').textContent = cnt >= 3 ? 'KONG!' : 'PUNG!';
+                document.getElementById('claim-modal').style.display = 'block';
+            } else {
+                Game.turn = 'player';
+                Game.phase = 'draw';
+                render();
+            }
+        }
+
+        function claimTile() {
+            document.getElementById('claim-modal').style.display = 'none';
+            Game.claims++;
+            const tile = Game.claimableTile;
+            const matches = Game.playerHand.filter(t => t.suit === tile.suit && t.value === tile.value);
+            Game.aiDiscards.pop();
+
+            if (matches.length >= 3) {
+                Game.playerRevealed.push([tile, ...matches.slice(0, 3)]);
+                Game.playerHand = Game.playerHand.filter(t => !(t.suit === tile.suit && t.value === tile.value));
+            } else {
+                Game.playerRevealed.push([tile, matches[0], matches[1]]);
+                let rem = 0;
+                Game.playerHand = Game.playerHand.filter(t => {
+                    if (rem < 2 && t.suit === tile.suit && t.value === tile.value) { rem++; return false; }
+                    return true;
+                });
+            }
+            Game.turn = 'player';
+            Game.phase = 'discard';
+            render();
+        }
+
+        function skipClaim() {
+            document.getElementById('claim-modal').style.display = 'none';
+            Game.turn = 'player';
+            Game.phase = 'draw';
+            render();
+        }
+
+        function checkWin(hand, revealed) {
+            if (hand.length + revealed.length * 3 !== 14) return false;
+            return canForm(hand, 4 - revealed.length);
+        }
+
+        function canForm(tiles, sets) {
+            if (tiles.length === 0) return sets === 0;
+            if (tiles.length === 2 && sets === 0) {
+                return tiles[0].suit === tiles[1].suit && tiles[0].value === tiles[1].value;
+            }
+            if (sets === 0) {
+                for (let i = 0; i < tiles.length - 1; i++) {
+                    if (tiles[i].suit === tiles[i+1].suit && tiles[i].value === tiles[i+1].value) {
+                        const r = [...tiles]; r.splice(i, 2);
+                        if (r.length === 0) return true;
+                    }
+                }
+                return false;
+            }
+            if (tiles.length >= 3) {
+                const t = tiles[0];
+                const m = tiles.filter(x => x.suit === t.suit && x.value === t.value);
+                if (m.length >= 3) {
+                    let rem = 0;
+                    const r = tiles.filter(x => {
+                        if (rem < 3 && x.suit === t.suit && x.value === t.value) { rem++; return false; }
+                        return true;
+                    });
+                    if (canForm(r, sets - 1)) return true;
+                }
+                if (t.suit !== 'Honor' && typeof t.value === 'number' && t.value <= 7) {
+                    const t2 = tiles.find(x => x.suit === t.suit && x.value === t.value + 1);
+                    const t3 = tiles.find(x => x.suit === t.suit && x.value === t.value + 2);
+                    if (t2 && t3) {
+                        const r = [...tiles];
+                        r.splice(r.indexOf(t), 1);
+                        r.splice(r.indexOf(t2), 1);
+                        r.splice(r.indexOf(t3), 1);
+                        if (canForm(r, sets - 1)) return true;
+                    }
+                }
+            }
+            for (let i = 0; i < tiles.length - 1; i++) {
+                if (tiles[i].suit === tiles[i+1].suit && tiles[i].value === tiles[i+1].value) {
+                    const r = [...tiles]; r.splice(i, 2);
+                    if (canForm(r, sets)) return true;
+                    break;
+                }
+            }
+            return false;
+        }
+
+        function endGame(won, reason) {
+            if (!won) {
+                if (reason === 'draw') Game.score = 50;
+                else Game.score = 0;
+            }
+
+            document.getElementById('result-title').textContent = won ? 'Mahjong!' : (reason === 'draw' ? 'Draw' : 'AI Wins');
+            document.getElementById('result-text').textContent = won ? 'You completed your hand!' : (reason === 'draw' ? 'Wall exhausted' : 'AI completed Mahjong');
+            document.getElementById('final-score').textContent = Game.score;
+            document.getElementById('result-modal').style.display = 'block';
+        }
+
+        function submitScore() {
+            const name = document.getElementById('name-input').value.trim() || 'Anonymous';
+            const todayKey = getTodayKey();
+
+            // Save that we played today
+            localStorage.setItem(todayKey, Game.score);
+
+            // Update leaderboard
+            let lb = JSON.parse(localStorage.getItem('daily-leaderboard') || '[]');
+            lb.push({ name, score: Game.score, date: todayKey });
+            lb.sort((a, b) => b.score - a.score);
+            lb = lb.slice(0, 20); // Keep top 20
+            localStorage.setItem('daily-leaderboard', JSON.stringify(lb));
+
+            document.getElementById('result-modal').style.display = 'none';
+            showLeaderboard();
+        }
+
+        function showLeaderboard() {
+            const lb = JSON.parse(localStorage.getItem('daily-leaderboard') || '[]');
+            const todayKey = getTodayKey();
+            const container = document.getElementById('leaderboard');
+            container.innerHTML = '';
+
+            if (lb.length === 0) {
+                container.innerHTML = '<p style="text-align:center;color:#aaa;">No scores yet!</p>';
+            } else {
+                lb.forEach((entry, i) => {
+                    const isToday = entry.date === todayKey;
+                    const div = document.createElement('div');
+                    div.className = 'leaderboard-entry' + (isToday ? ' current' : '');
+                    div.innerHTML = `
+                        <span class="rank">#${i + 1}</span>
+                        <span class="name">${entry.name}</span>
+                        <span class="lb-score">${entry.score}</span>
+                    `;
+                    container.appendChild(div);
+                });
+            }
+
+            document.getElementById('leaderboard-modal').style.display = 'block';
+        }
+
+        function closeLeaderboard() {
+            document.getElementById('leaderboard-modal').style.display = 'none';
+        }
+
+        init();
+    </script>
+</body>
+</html>

@@ -1488,7 +1488,15 @@
             <div class="game-subtitle">A Roguelike Tile Game</div>
             <div class="start-buttons">
                 <button class="start-btn" id="start-btn">Begin Journey</button>
+                <button class="start-btn" id="continue-btn" style="display: none; background: linear-gradient(135deg, var(--neon-green), #00d26a); color: #000;">Continue Game</button>
                 <button class="tutorial-start-btn" id="tutorial-btn">Learn to Play</button>
+            </div>
+            <div class="zen-toggle" style="margin-top: 20px; display: flex; align-items: center; justify-content: center; gap: 10px;">
+                <label style="cursor: pointer; display: flex; align-items: center; gap: 8px; color: #888;">
+                    <input type="checkbox" id="zen-checkbox" style="width: 18px; height: 18px; cursor: pointer;">
+                    <span>Zen Mode</span>
+                    <span style="font-size: 0.8em; color: #666;">(No game over)</span>
+                </label>
             </div>
             <div class="instructions">
                 <h3>How to Play</h3>
@@ -1565,8 +1573,60 @@
                 pungPair: 1,
                 allPungs: 1,
                 fullHouse: 1
-            }
+            },
+            zenMode: false  // Zen mode: no fail state
         };
+
+        // ============================================
+        // ZEN MODE DETECTION
+        // ============================================
+        // Check URL params for zen mode
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('zen') === 'true') {
+            GameState.zenMode = true;
+        }
+
+        // ============================================
+        // LOCAL STORAGE PERSISTENCE
+        // ============================================
+        const STORAGE_KEY = 'mahjong-spirits-save';
+
+        function saveGame() {
+            const saveData = {
+                level: GameState.level,
+                gold: GameState.gold,
+                spirits: GameState.spirits.map(s => s.id),
+                handLevels: GameState.handLevels,
+                zenMode: GameState.zenMode,
+                timestamp: Date.now()
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+        }
+
+        function loadGame() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (!saved) return null;
+
+                const data = JSON.parse(saved);
+                // Only load saves less than 7 days old
+                if (Date.now() - data.timestamp > 7 * 24 * 60 * 60 * 1000) {
+                    localStorage.removeItem(STORAGE_KEY);
+                    return null;
+                }
+                return data;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function clearSave() {
+            localStorage.removeItem(STORAGE_KEY);
+        }
+
+        function hasSavedGame() {
+            return loadGame() !== null;
+        }
 
         // ============================================
         // GAME CONSTANTS
@@ -2115,14 +2175,52 @@
                 // Level complete!
                 GameState.gold += 10 + GameState.level * 5;
                 if (GameState.level >= 10) {
+                    clearSave();  // Clear save on game completion
                     showResult(true);
                 } else {
+                    saveGame();  // Save progress after each level
                     showShop();
                 }
             } else if (GameState.hands <= 0) {
-                // Game over
-                showResult(false);
+                if (GameState.zenMode) {
+                    // Zen mode: retry the level instead of game over
+                    showZenRetry();
+                } else {
+                    // Game over
+                    clearSave();
+                    showResult(false);
+                }
             }
+        }
+
+        function showZenRetry() {
+            // In Zen mode, show a retry dialog instead of game over
+            const overlay = document.getElementById('result-overlay');
+            const title = document.getElementById('result-title');
+            const stats = document.getElementById('result-stats');
+
+            title.textContent = 'Try Again';
+            title.className = 'result-title';
+            title.style.background = 'linear-gradient(135deg, var(--neon-cyan), var(--neon-purple))';
+            title.style.webkitBackgroundClip = 'text';
+            title.style.webkitTextFillColor = 'transparent';
+
+            stats.innerHTML = `
+                <div class="result-stat">Level: <span>${GameState.level}</span></div>
+                <div class="result-stat">Score: <span>${GameState.score.toLocaleString()} / ${GameState.target.toLocaleString()}</span></div>
+                <div class="result-stat" style="color: #4ade80; margin-top: 20px;">Zen Mode - No Pressure!</div>
+            `;
+
+            // Change button to "Retry Level"
+            document.getElementById('restart-btn').textContent = 'Retry Level';
+            document.getElementById('restart-btn').onclick = () => {
+                document.getElementById('result-overlay').classList.remove('active');
+                document.getElementById('restart-btn').textContent = 'Play Again';
+                document.getElementById('restart-btn').onclick = restartGame;
+                startLevel();  // Restart current level
+            };
+
+            overlay.classList.add('active');
         }
 
         // ============================================
@@ -2272,17 +2370,37 @@
             updateHandPreview();
         }
 
-        function startGame() {
-            GameState.level = 1;
-            GameState.gold = 0;
-            GameState.spirits = [];
-            GameState.handLevels = {
-                pair: 1, pung: 1, kong: 1, chow: 1,
-                twoPair: 1, pungPair: 1, allPungs: 1, fullHouse: 1
-            };
+        function startGame(fromSave = false) {
+            if (fromSave) {
+                const saved = loadGame();
+                if (saved) {
+                    GameState.level = saved.level;
+                    GameState.gold = saved.gold;
+                    GameState.handLevels = saved.handLevels;
+                    GameState.zenMode = saved.zenMode || false;
+                    // Restore spirits from IDs
+                    GameState.spirits = saved.spirits
+                        .map(id => ALL_SPIRITS.find(s => s.id === id))
+                        .filter(s => s)
+                        .map(s => ({...s}));
+                }
+            } else {
+                GameState.level = 1;
+                GameState.gold = 0;
+                GameState.spirits = [];
+                GameState.handLevels = {
+                    pair: 1, pung: 1, kong: 1, chow: 1,
+                    twoPair: 1, pungPair: 1, allPungs: 1, fullHouse: 1
+                };
+                clearSave();  // Clear any old save when starting new game
+            }
 
             document.getElementById('start-overlay').classList.remove('active');
             startLevel();
+        }
+
+        function continueGame() {
+            startGame(true);
         }
 
         function showResult(won) {
@@ -2755,13 +2873,22 @@
         // ============================================
         // EVENT LISTENERS
         // ============================================
-        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('start-btn').addEventListener('click', () => {
+            GameState.zenMode = document.getElementById('zen-checkbox').checked;
+            startGame(false);
+        });
+        document.getElementById('continue-btn').addEventListener('click', continueGame);
         document.getElementById('restart-btn').addEventListener('click', restartGame);
         document.getElementById('btn-play').addEventListener('click', playHand);
         document.getElementById('btn-discard').addEventListener('click', discardTiles);
         document.getElementById('btn-sort').addEventListener('click', sortTiles);
         document.getElementById('btn-continue').addEventListener('click', continueToNextLevel);
         document.getElementById('btn-reroll').addEventListener('click', rerollShop);
+
+        // Zen checkbox syncs with URL param
+        document.getElementById('zen-checkbox').addEventListener('change', (e) => {
+            GameState.zenMode = e.target.checked;
+        });
 
         // Tutorial event listeners
         document.getElementById('tutorial-btn').addEventListener('click', startTutorial);
@@ -2778,6 +2905,18 @@
         // Initialize
         document.getElementById('start-overlay').classList.add('active');
         renderHandTypes();
+
+        // Check for saved game and show continue button
+        if (hasSavedGame()) {
+            const saved = loadGame();
+            document.getElementById('continue-btn').style.display = 'block';
+            document.getElementById('continue-btn').textContent = `Continue (Level ${saved.level})`;
+        }
+
+        // Sync zen checkbox with URL param
+        if (GameState.zenMode) {
+            document.getElementById('zen-checkbox').checked = true;
+        }
 
         // Check if launched from menu with tutorial flag
         if (sessionStorage.getItem('startTutorial') === 'true') {

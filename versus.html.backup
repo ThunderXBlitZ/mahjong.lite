@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mahjong Spirits - 1v1</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', sans-serif;
+            color: #fff;
+        }
+
+        .game-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+        }
+
+        .title { font-size: 1.5em; color: #a78bfa; }
+        .wall-count { font-size: 1.2em; color: #fbbf24; }
+
+        /* Player Areas */
+        .player-area {
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            padding: 15px;
+        }
+
+        .player-label {
+            font-size: 0.9em;
+            color: #888;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .turn-indicator {
+            color: #4ade80;
+            font-weight: bold;
+        }
+
+        /* Tiles */
+        .tiles-row {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+            min-height: 60px;
+        }
+
+        .tile {
+            width: 40px;
+            height: 55px;
+            background: linear-gradient(145deg, #fff, #e0e0e0);
+            border-radius: 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.15s;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            font-weight: bold;
+        }
+
+        .tile:hover { transform: translateY(-5px); }
+        .tile.selected { transform: translateY(-10px); box-shadow: 0 0 15px #4ade80; }
+        .tile.hidden { background: linear-gradient(145deg, #4a5568, #2d3748); }
+        .tile.hidden::after { content: '?'; color: #718096; font-size: 1.2em; }
+
+        .tile-value { font-size: 1.1em; }
+        .tile-suit { font-size: 0.6em; color: #666; }
+
+        .dots { color: #3b82f6; }
+        .bamboo { color: #22c55e; }
+        .chars { color: #ef4444; }
+        .wind { color: #8b5cf6; }
+        .dragon { color: #f59e0b; }
+
+        /* Discards */
+        .discards {
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            padding: 10px;
+            min-height: 50px;
+        }
+
+        .discards .tile {
+            width: 30px;
+            height: 42px;
+            font-size: 0.85em;
+            cursor: default;
+        }
+
+        .discards .tile:hover { transform: none; }
+
+        /* Center Area */
+        .center-area {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            gap: 20px;
+        }
+
+        /* Revealed Sets */
+        .revealed-sets {
+            display: flex;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .set {
+            display: flex;
+            gap: 3px;
+            padding: 5px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 5px;
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 12px 30px;
+            font-size: 1em;
+            font-weight: bold;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .btn-discard { background: #ef4444; color: #fff; }
+        .btn-discard:hover:not(:disabled) { background: #dc2626; }
+        .btn-mahjong { background: #22c55e; color: #fff; }
+        .btn-mahjong:hover:not(:disabled) { background: #16a34a; }
+        .btn-claim { background: #fbbf24; color: #000; }
+        .btn-skip { background: #6b7280; color: #fff; }
+
+        /* Claim Modal */
+        .claim-modal {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(20,20,35,0.95);
+            padding: 30px;
+            border-radius: 15px;
+            border: 2px solid #fbbf24;
+            text-align: center;
+            display: none;
+            z-index: 100;
+        }
+
+        .claim-modal.active { display: block; }
+        .claim-modal h3 { margin-bottom: 15px; color: #fbbf24; }
+        .claim-modal .tile { display: inline-flex; margin: 5px; }
+        .claim-timer { font-size: 2em; color: #ef4444; margin: 15px 0; }
+        .claim-buttons { display: flex; gap: 15px; justify-content: center; margin-top: 15px; }
+
+        /* Game Over */
+        .game-over {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+        }
+
+        .game-over.active { display: flex; }
+        .game-over-content { text-align: center; }
+        .game-over h2 { font-size: 3em; margin-bottom: 20px; }
+        .game-over .win { color: #4ade80; }
+        .game-over .lose { color: #ef4444; }
+
+        /* Status */
+        .status {
+            text-align: center;
+            padding: 10px;
+            font-size: 1.1em;
+            color: #fbbf24;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <!-- Header -->
+        <div class="header">
+            <div class="title">Mahjong Spirits - 1v1</div>
+            <div class="wall-count">Wall: <span id="wall-count">70</span> tiles</div>
+        </div>
+
+        <!-- AI Area -->
+        <div class="player-area">
+            <div class="player-label">
+                <span>Opponent</span>
+                <span id="ai-turn" class="turn-indicator" style="display:none">● Their Turn</span>
+            </div>
+            <div class="tiles-row" id="ai-hand"></div>
+            <div class="revealed-sets" id="ai-revealed"></div>
+            <div class="player-label" style="margin-top:10px">Discards</div>
+            <div class="discards tiles-row" id="ai-discards"></div>
+        </div>
+
+        <!-- Status -->
+        <div class="status" id="status">Your turn - Draw a tile</div>
+
+        <!-- Player Area -->
+        <div class="player-area">
+            <div class="player-label" style="margin-bottom:5px">Discards</div>
+            <div class="discards tiles-row" id="player-discards"></div>
+            <div class="revealed-sets" id="player-revealed"></div>
+            <div class="player-label" style="margin-top:15px">
+                <span>Your Hand</span>
+                <span id="player-turn" class="turn-indicator">● Your Turn</span>
+            </div>
+            <div class="tiles-row" id="player-hand"></div>
+        </div>
+
+        <!-- Actions -->
+        <div class="center-area">
+            <button class="btn btn-discard" id="btn-discard" disabled>Discard</button>
+            <button class="btn btn-mahjong" id="btn-mahjong" disabled>Mahjong!</button>
+        </div>
+    </div>
+
+    <!-- Claim Modal -->
+    <div class="claim-modal" id="claim-modal">
+        <h3>Opponent discarded:</h3>
+        <div id="claim-tile"></div>
+        <div class="claim-timer"><span id="claim-timer">3</span>s</div>
+        <p id="claim-text">You can PUNG!</p>
+        <div class="claim-buttons">
+            <button class="btn btn-claim" id="btn-claim">Claim</button>
+            <button class="btn btn-skip" id="btn-skip">Skip</button>
+        </div>
+    </div>
+
+    <!-- Game Over -->
+    <div class="game-over" id="game-over">
+        <div class="game-over-content">
+            <h2 id="game-over-title">Victory!</h2>
+            <p id="game-over-score"></p>
+            <button class="btn btn-mahjong" onclick="startGame()" style="margin-top:20px">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // GAME STATE
+        // ============================================
+        const Game = {
+            wall: [],
+            playerHand: [],
+            aiHand: [],
+            playerDiscards: [],
+            aiDiscards: [],
+            playerRevealed: [], // Array of sets
+            aiRevealed: [],
+            currentTurn: 'player', // 'player' or 'ai'
+            phase: 'draw', // 'draw', 'discard', 'claim', 'gameover'
+            selectedTile: null,
+            claimTimer: null,
+            claimableTile: null
+        };
+
+        // ============================================
+        // TILE HELPERS
+        // ============================================
+        const SUITS = ['dots', 'bamboo', 'chars'];
+        const WINDS = ['E', 'S', 'W', 'N'];
+        const DRAGONS = ['R', 'G', 'B'];
+
+        function createWall() {
+            const wall = [];
+            // Suited tiles
+            for (const suit of SUITS) {
+                for (let val = 1; val <= 9; val++) {
+                    for (let i = 0; i < 4; i++) {
+                        wall.push({ suit, value: val, id: `${suit}-${val}-${i}` });
+                    }
+                }
+            }
+            // Winds
+            for (const wind of WINDS) {
+                for (let i = 0; i < 4; i++) {
+                    wall.push({ suit: 'wind', value: wind, id: `wind-${wind}-${i}` });
+                }
+            }
+            // Dragons
+            for (const dragon of DRAGONS) {
+                for (let i = 0; i < 4; i++) {
+                    wall.push({ suit: 'dragon', value: dragon, id: `dragon-${dragon}-${i}` });
+                }
+            }
+            // Shuffle
+            for (let i = wall.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [wall[i], wall[j]] = [wall[j], wall[i]];
+            }
+            return wall;
+        }
+
+        function tileKey(tile) {
+            return `${tile.suit}-${tile.value}`;
+        }
+
+        function tilesMatch(a, b) {
+            return a.suit === b.suit && a.value === b.value;
+        }
+
+        function countMatching(hand, tile) {
+            return hand.filter(t => tilesMatch(t, tile)).length;
+        }
+
+        function sortHand(hand) {
+            const order = { dots: 0, bamboo: 1, chars: 2, wind: 3, dragon: 4 };
+            return [...hand].sort((a, b) => {
+                if (order[a.suit] !== order[b.suit]) return order[a.suit] - order[b.suit];
+                if (typeof a.value === 'number') return a.value - b.value;
+                return String(a.value).localeCompare(String(b.value));
+            });
+        }
+
+        // ============================================
+        // RENDER
+        // ============================================
+        function renderTile(tile, hidden = false) {
+            if (hidden) return '<div class="tile hidden"></div>';
+            const colorClass = tile.suit;
+            const display = typeof tile.value === 'number' ? tile.value : tile.value;
+            const suitLabel = tile.suit === 'wind' ? '風' : tile.suit === 'dragon' ? '龍' : tile.suit[0].toUpperCase();
+            return `<div class="tile" data-id="${tile.id}">
+                <span class="tile-value ${colorClass}">${display}</span>
+                <span class="tile-suit">${suitLabel}</span>
+            </div>`;
+        }
+
+        function render() {
+            // AI hand (hidden)
+            document.getElementById('ai-hand').innerHTML =
+                Game.aiHand.map(() => renderTile(null, true)).join('');
+
+            // AI discards
+            document.getElementById('ai-discards').innerHTML =
+                Game.aiDiscards.map(t => renderTile(t)).join('');
+
+            // AI revealed
+            document.getElementById('ai-revealed').innerHTML =
+                Game.aiRevealed.map(set =>
+                    `<div class="set">${set.map(t => renderTile(t)).join('')}</div>`
+                ).join('');
+
+            // Player hand
+            const playerHandEl = document.getElementById('player-hand');
+            playerHandEl.innerHTML = sortHand(Game.playerHand).map(t => renderTile(t)).join('');
+
+            // Add click handlers
+            playerHandEl.querySelectorAll('.tile').forEach(el => {
+                el.addEventListener('click', () => selectTile(el.dataset.id));
+                if (Game.selectedTile && el.dataset.id === Game.selectedTile.id) {
+                    el.classList.add('selected');
+                }
+            });
+
+            // Player discards
+            document.getElementById('player-discards').innerHTML =
+                Game.playerDiscards.map(t => renderTile(t)).join('');
+
+            // Player revealed
+            document.getElementById('player-revealed').innerHTML =
+                Game.playerRevealed.map(set =>
+                    `<div class="set">${set.map(t => renderTile(t)).join('')}</div>`
+                ).join('');
+
+            // Wall count
+            document.getElementById('wall-count').textContent = Game.wall.length;
+
+            // Turn indicators
+            document.getElementById('player-turn').style.display =
+                Game.currentTurn === 'player' ? 'inline' : 'none';
+            document.getElementById('ai-turn').style.display =
+                Game.currentTurn === 'ai' ? 'inline' : 'none';
+
+            // Buttons
+            document.getElementById('btn-discard').disabled =
+                !Game.selectedTile || Game.phase !== 'discard';
+            document.getElementById('btn-mahjong').disabled =
+                !canMahjong(Game.playerHand, Game.playerRevealed);
+        }
+
+        // ============================================
+        // GAME LOGIC
+        // ============================================
+        function startGame() {
+            Game.wall = createWall();
+            Game.playerHand = Game.wall.splice(0, 13);
+            Game.aiHand = Game.wall.splice(0, 13);
+            Game.playerDiscards = [];
+            Game.aiDiscards = [];
+            Game.playerRevealed = [];
+            Game.aiRevealed = [];
+            Game.currentTurn = 'player';
+            Game.phase = 'draw';
+            Game.selectedTile = null;
+
+            document.getElementById('game-over').classList.remove('active');
+            document.getElementById('claim-modal').classList.remove('active');
+
+            setStatus('Your turn - Click to draw a tile');
+            render();
+
+            // Auto-draw for player's first turn
+            playerDraw();
+        }
+
+        function setStatus(text) {
+            document.getElementById('status').textContent = text;
+        }
+
+        function selectTile(id) {
+            if (Game.phase !== 'discard' || Game.currentTurn !== 'player') return;
+
+            const tile = Game.playerHand.find(t => t.id === id);
+            if (!tile) return;
+
+            Game.selectedTile = (Game.selectedTile?.id === id) ? null : tile;
+            render();
+        }
+
+        function playerDraw() {
+            if (Game.wall.length === 0) {
+                endGame('draw');
+                return;
+            }
+            const tile = Game.wall.pop();
+            Game.playerHand.push(tile);
+            Game.phase = 'discard';
+            setStatus('Select a tile to discard');
+            render();
+        }
+
+        function playerDiscard() {
+            if (!Game.selectedTile || Game.phase !== 'discard') return;
+
+            const idx = Game.playerHand.findIndex(t => t.id === Game.selectedTile.id);
+            if (idx === -1) return;
+
+            const tile = Game.playerHand.splice(idx, 1)[0];
+            Game.playerDiscards.push(tile);
+            Game.selectedTile = null;
+            Game.currentTurn = 'ai';
+            Game.phase = 'draw';
+
+            setStatus("Opponent's turn...");
+            render();
+
+            // AI turn after short delay
+            setTimeout(aiTurn, 800);
+        }
+
+        function aiTurn() {
+            // AI draws
+            if (Game.wall.length === 0) {
+                endGame('draw');
+                return;
+            }
+
+            const tile = Game.wall.pop();
+            Game.aiHand.push(tile);
+
+            // Check if AI can mahjong
+            if (canMahjong(Game.aiHand, Game.aiRevealed)) {
+                setTimeout(() => endGame('ai'), 500);
+                return;
+            }
+
+            // AI discards (simple: discard first singleton)
+            const discardTile = aiChooseDiscard();
+            const idx = Game.aiHand.findIndex(t => t.id === discardTile.id);
+            Game.aiHand.splice(idx, 1);
+            Game.aiDiscards.push(discardTile);
+
+            render();
+
+            // Check if player can claim
+            const canPung = countMatching(Game.playerHand, discardTile) >= 2;
+            const canKong = countMatching(Game.playerHand, discardTile) >= 3;
+
+            if (canPung || canKong) {
+                showClaimModal(discardTile, canKong ? 'kong' : 'pung');
+            } else {
+                // Player's turn
+                Game.currentTurn = 'player';
+                setStatus('Your turn - Drawing...');
+                setTimeout(playerDraw, 500);
+            }
+        }
+
+        function aiChooseDiscard() {
+            // Simple AI: count tile frequencies, discard lonely tiles
+            const counts = {};
+            for (const t of Game.aiHand) {
+                const key = tileKey(t);
+                counts[key] = (counts[key] || 0) + 1;
+            }
+
+            // Sort by count (ascending) to discard singletons first
+            const sorted = [...Game.aiHand].sort((a, b) => {
+                return counts[tileKey(a)] - counts[tileKey(b)];
+            });
+
+            return sorted[0];
+        }
+
+        // ============================================
+        // CLAIMING
+        // ============================================
+        function showClaimModal(tile, type) {
+            Game.phase = 'claim';
+            Game.claimableTile = { tile, type };
+
+            document.getElementById('claim-tile').innerHTML = renderTile(tile);
+            document.getElementById('claim-text').textContent =
+                type === 'kong' ? 'You can KONG!' : 'You can PUNG!';
+            document.getElementById('claim-modal').classList.add('active');
+
+            let timeLeft = 3;
+            document.getElementById('claim-timer').textContent = timeLeft;
+
+            Game.claimTimer = setInterval(() => {
+                timeLeft--;
+                document.getElementById('claim-timer').textContent = timeLeft;
+                if (timeLeft <= 0) {
+                    skipClaim();
+                }
+            }, 1000);
+        }
+
+        function claimTile() {
+            clearInterval(Game.claimTimer);
+            document.getElementById('claim-modal').classList.remove('active');
+
+            const { tile, type } = Game.claimableTile;
+
+            // Remove matching tiles from hand
+            const count = type === 'kong' ? 3 : 2;
+            const set = [tile]; // The discarded tile
+
+            for (let i = 0; i < count; i++) {
+                const idx = Game.playerHand.findIndex(t => tilesMatch(t, tile));
+                if (idx !== -1) {
+                    set.push(Game.playerHand.splice(idx, 1)[0]);
+                }
+            }
+
+            Game.playerRevealed.push(set);
+
+            // Remove from AI discards (we took it)
+            Game.aiDiscards.pop();
+
+            // Player's turn to discard
+            Game.currentTurn = 'player';
+            Game.phase = 'discard';
+            setStatus('Select a tile to discard');
+            render();
+        }
+
+        function skipClaim() {
+            clearInterval(Game.claimTimer);
+            document.getElementById('claim-modal').classList.remove('active');
+
+            Game.currentTurn = 'player';
+            Game.phase = 'draw';
+            setStatus('Your turn - Drawing...');
+            setTimeout(playerDraw, 300);
+        }
+
+        // ============================================
+        // WIN DETECTION
+        // ============================================
+        function canMahjong(hand, revealed) {
+            const totalTiles = hand.length + revealed.flat().length;
+            if (totalTiles !== 14) return false;
+
+            // Count sets already revealed
+            const setsNeeded = 4 - revealed.length;
+
+            // Try to form remaining sets + 1 pair from hand
+            return canFormHand(sortHand([...hand]), setsNeeded);
+        }
+
+        function canFormHand(tiles, setsNeeded) {
+            if (tiles.length === 0 && setsNeeded === 0) return true;
+            if (tiles.length === 2 && setsNeeded === 0) {
+                // Need a pair
+                return tilesMatch(tiles[0], tiles[1]);
+            }
+            if (tiles.length < 2) return false;
+
+            // Try pair first (if we still need the pair)
+            if (setsNeeded === 0 && tiles.length === 2) {
+                return tilesMatch(tiles[0], tiles[1]);
+            }
+
+            // Try to find pair (only try once at the start or when sets are done)
+            if (tilesMatch(tiles[0], tiles[1])) {
+                const remaining = tiles.slice(2);
+                if (canFormHand(remaining, setsNeeded)) return true;
+            }
+
+            // Try pung
+            if (tiles.length >= 3 && tilesMatch(tiles[0], tiles[1]) && tilesMatch(tiles[1], tiles[2])) {
+                const remaining = tiles.slice(3);
+                if (setsNeeded > 0 && canFormHand(remaining, setsNeeded - 1)) return true;
+            }
+
+            // Try chow (sequence)
+            if (tiles.length >= 3 && typeof tiles[0].value === 'number') {
+                const first = tiles[0];
+                const secondIdx = tiles.findIndex(t => t.suit === first.suit && t.value === first.value + 1);
+                const thirdIdx = tiles.findIndex(t => t.suit === first.suit && t.value === first.value + 2);
+
+                if (secondIdx !== -1 && thirdIdx !== -1 && setsNeeded > 0) {
+                    const remaining = tiles.filter((_, i) => i !== 0 && i !== secondIdx && i !== thirdIdx);
+                    if (canFormHand(remaining, setsNeeded - 1)) return true;
+                }
+            }
+
+            return false;
+        }
+
+        function declareMahjong() {
+            if (canMahjong(Game.playerHand, Game.playerRevealed)) {
+                endGame('player');
+            }
+        }
+
+        function endGame(winner) {
+            Game.phase = 'gameover';
+            clearInterval(Game.claimTimer);
+
+            const overlay = document.getElementById('game-over');
+            const title = document.getElementById('game-over-title');
+            const score = document.getElementById('game-over-score');
+
+            if (winner === 'player') {
+                title.textContent = 'MAHJONG!';
+                title.className = 'win';
+                score.textContent = 'You completed your hand!';
+            } else if (winner === 'ai') {
+                title.textContent = 'Defeat';
+                title.className = 'lose';
+                score.textContent = 'Opponent completed their hand.';
+            } else {
+                title.textContent = 'Draw';
+                title.className = '';
+                score.textContent = 'Wall exhausted - no winner.';
+            }
+
+            overlay.classList.add('active');
+        }
+
+        // ============================================
+        // EVENT LISTENERS
+        // ============================================
+        document.getElementById('btn-discard').addEventListener('click', playerDiscard);
+        document.getElementById('btn-mahjong').addEventListener('click', declareMahjong);
+        document.getElementById('btn-claim').addEventListener('click', claimTile);
+        document.getElementById('btn-skip').addEventListener('click', skipClaim);
+
+        // Start game
+        startGame();
+    </script>
+</body>
+</html>

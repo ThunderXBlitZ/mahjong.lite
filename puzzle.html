@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Puzzle Mode - Mahjong Spirits</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #1a1a0a 0%, #2a2a10 50%, #3a3a15 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 15px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+        .header h1 { color: #44ff44; }
+        .back-btn {
+            padding: 8px 20px;
+            background: #666;
+            border: none;
+            border-radius: 5px;
+            color: #fff;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .puzzle-info {
+            text-align: center;
+            padding: 15px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+        .puzzle-title { font-size: 1.5em; color: #44ff44; margin-bottom: 5px; }
+        .puzzle-desc { color: #aaa; margin-bottom: 10px; }
+        .puzzle-goal {
+            background: rgba(68,255,68,0.2);
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #44ff44;
+        }
+
+        .game-area { margin: 20px 0; }
+
+        .hand-row {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin: 15px 0;
+        }
+        .tile {
+            width: 50px;
+            height: 66px;
+            background: linear-gradient(145deg, #fff, #e0e0e0);
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #333;
+            border: 3px solid #999;
+            font-size: 16px;
+        }
+        .tile:hover { transform: translateY(-8px); box-shadow: 0 8px 20px rgba(0,0,0,0.3); }
+        .tile.selected { transform: translateY(-12px); border-color: #44ff44; box-shadow: 0 0 20px rgba(68,255,68,0.5); }
+        .tile.correct { border-color: #44ff44; background: linear-gradient(145deg, #aaffaa, #88dd88); }
+        .tile.wrong { border-color: #ff4444; background: linear-gradient(145deg, #ffaaaa, #dd8888); animation: shake 0.3s; }
+        .tile .suit { font-size: 10px; color: #666; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .wall-preview {
+            text-align: center;
+            margin: 15px 0;
+            padding: 10px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+        }
+        .wall-preview h4 { color: #aaa; margin-bottom: 10px; }
+        .wall-tiles { display: flex; justify-content: center; gap: 4px; }
+        .wall-tiles .tile { width: 40px; height: 52px; font-size: 13px; cursor: default; }
+
+        .action-area { text-align: center; margin-top: 20px; }
+        .btn {
+            padding: 15px 40px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-submit { background: #44ff44; color: #000; }
+        .btn-hint { background: #ffaa00; color: #000; }
+        .btn-skip { background: #666; color: #fff; }
+
+        .result-box {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            background: rgba(0,0,0,0.8);
+            border-radius: 15px;
+            border: 3px solid #44ff44;
+            margin-top: 20px;
+        }
+        .result-box.wrong { border-color: #ff4444; }
+        .result-box h2 { margin-bottom: 10px; }
+        .result-box.wrong h2 { color: #ff4444; }
+        .result-box p { color: #aaa; }
+
+        .progress {
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+            margin-bottom: 15px;
+        }
+        .progress-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #333;
+            border: 2px solid #666;
+        }
+        .progress-dot.complete { background: #44ff44; border-color: #44ff44; }
+        .progress-dot.current { border-color: #ffaa00; }
+        .progress-dot.failed { background: #ff4444; border-color: #ff4444; }
+
+        .score-display {
+            text-align: center;
+            font-size: 1.2em;
+            margin-bottom: 15px;
+        }
+        .score-display span { color: #44ff44; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <a href="index.html" class="back-btn">Back</a>
+        <h1>Puzzle Mode</h1>
+        <div id="level-display">Level 1/10</div>
+    </div>
+
+    <div class="progress" id="progress"></div>
+    <div class="score-display">Score: <span id="score">0</span></div>
+
+    <div class="puzzle-info">
+        <div class="puzzle-title" id="puzzle-title">Find the Winning Discard</div>
+        <div class="puzzle-desc" id="puzzle-desc">You have 14 tiles. Which tile should you discard to be 1-away from Mahjong?</div>
+        <div class="puzzle-goal" id="puzzle-goal">Goal: Discard the optimal tile</div>
+    </div>
+
+    <div class="game-area">
+        <div class="hand-row" id="player-hand"></div>
+
+        <div class="wall-preview" id="wall-preview" style="display:none;">
+            <h4>Next 3 tiles in wall:</h4>
+            <div class="wall-tiles" id="wall-tiles"></div>
+        </div>
+    </div>
+
+    <div class="action-area">
+        <button class="btn btn-submit" id="btn-submit" onclick="submitAnswer()" disabled>Submit</button>
+        <button class="btn btn-hint" onclick="showHint()">Hint</button>
+        <button class="btn btn-skip" onclick="skipPuzzle()">Skip</button>
+    </div>
+
+    <div class="result-box" id="result-box">
+        <h2 id="result-title">Correct!</h2>
+        <p id="result-text">Great job!</p>
+        <button class="btn btn-submit" onclick="nextPuzzle()" style="margin-top:15px;">Next Puzzle</button>
+    </div>
+
+    <script>
+        const SUITS = ['Dots', 'Bams', 'Chars'];
+
+        // Puzzle definitions - each has a hand and correct answer(s)
+        const PUZZLES = [
+            {
+                title: "Simple Discard",
+                desc: "Find the tile that doesn't fit",
+                goal: "Discard the lone tile",
+                hand: [
+                    {s:'Dots',v:1},{s:'Dots',v:1},{s:'Dots',v:1},
+                    {s:'Dots',v:2},{s:'Dots',v:3},{s:'Dots',v:4},
+                    {s:'Bams',v:5},{s:'Bams',v:5},{s:'Bams',v:5},
+                    {s:'Chars',v:7},{s:'Chars',v:8},{s:'Chars',v:9},
+                    {s:'Chars',v:3},{s:'Chars',v:3}
+                ],
+                correct: [{s:'Chars',v:3}], // Discard one 3 to be ready
+                points: 100
+            },
+            {
+                title: "Pair Hunt",
+                desc: "You need a pair to complete",
+                goal: "Which tile gives you the best wait?",
+                hand: [
+                    {s:'Dots',v:1},{s:'Dots',v:2},{s:'Dots',v:3},
+                    {s:'Dots',v:4},{s:'Dots',v:5},{s:'Dots',v:6},
+                    {s:'Bams',v:1},{s:'Bams',v:2},{s:'Bams',v:3},
+                    {s:'Chars',v:7},{s:'Chars',v:7},{s:'Chars',v:7},
+                    {s:'Bams',v:9},{s:'Chars',v:5}
+                ],
+                correct: [{s:'Bams',v:9},{s:'Chars',v:5}],
+                points: 100
+            },
+            {
+                title: "Break the Sequence",
+                desc: "One tile is blocking your hand",
+                goal: "Find the tile to discard",
+                hand: [
+                    {s:'Dots',v:2},{s:'Dots',v:2},{s:'Dots',v:2},
+                    {s:'Dots',v:5},{s:'Dots',v:6},{s:'Dots',v:7},
+                    {s:'Bams',v:3},{s:'Bams',v:4},{s:'Bams',v:5},
+                    {s:'Chars',v:9},{s:'Chars',v:9},
+                    {s:'Bams',v:1},{s:'Bams',v:7},{s:'Chars',v:1}
+                ],
+                correct: [{s:'Bams',v:1},{s:'Bams',v:7},{s:'Chars',v:1}],
+                points: 100
+            },
+            {
+                title: "Honor Dilemma",
+                desc: "Honors can be tricky",
+                goal: "Keep the most useful tiles",
+                hand: [
+                    {s:'Dots',v:1},{s:'Dots',v:1},{s:'Dots',v:1},
+                    {s:'Dots',v:3},{s:'Dots',v:4},{s:'Dots',v:5},
+                    {s:'Bams',v:7},{s:'Bams',v:8},{s:'Bams',v:9},
+                    {s:'Chars',v:2},{s:'Chars',v:2},
+                    {s:'Honor',v:'E'},{s:'Honor',v:'S'},{s:'Honor',v:'W'}
+                ],
+                correct: [{s:'Honor',v:'E'},{s:'Honor',v:'S'},{s:'Honor',v:'W'}],
+                points: 150
+            },
+            {
+                title: "Edge Wait",
+                desc: "12 or 89 sequences need specific tiles",
+                goal: "Maximize your waiting tiles",
+                hand: [
+                    {s:'Dots',v:1},{s:'Dots',v:2},{s:'Dots',v:3},
+                    {s:'Bams',v:1},{s:'Bams',v:2},
+                    {s:'Bams',v:7},{s:'Bams',v:8},{s:'Bams',v:9},
+                    {s:'Chars',v:4},{s:'Chars',v:5},{s:'Chars',v:6},
+                    {s:'Chars',v:8},{s:'Chars',v:8},{s:'Dots',v:7}
+                ],
+                correct: [{s:'Dots',v:7}],
+                points: 150
+            },
+            {
+                title: "Middle Wait",
+                desc: "Waiting for a middle tile",
+                goal: "Find the most flexible discard",
+                hand: [
+                    {s:'Dots',v:2},{s:'Dots',v:3},{s:'Dots',v:4},
+                    {s:'Dots',v:6},{s:'Dots',v:6},{s:'Dots',v:6},
+                    {s:'Bams',v:1},{s:'Bams',v:3},
+                    {s:'Chars',v:5},{s:'Chars',v:6},{s:'Chars',v:7},
+                    {s:'Chars',v:9},{s:'Chars',v:9},{s:'Bams',v:8}
+                ],
+                correct: [{s:'Bams',v:8}],
+                points: 150
+            },
+            {
+                title: "Two-Way Wait",
+                desc: "Set up a double-sided wait",
+                goal: "Discard to wait on 2 tiles",
+                hand: [
+                    {s:'Dots',v:3},{s:'Dots',v:4},{s:'Dots',v:5},
+                    {s:'Dots',v:7},{s:'Dots',v:7},{s:'Dots',v:7},
+                    {s:'Bams',v:2},{s:'Bams',v:3},{s:'Bams',v:4},
+                    {s:'Chars',v:4},{s:'Chars',v:5},
+                    {s:'Chars',v:1},{s:'Chars',v:1},{s:'Bams',v:9}
+                ],
+                correct: [{s:'Bams',v:9}],
+                points: 200
+            },
+            {
+                title: "Triplet Decision",
+                desc: "Should you keep the triplet?",
+                goal: "Best discard for flexibility",
+                hand: [
+                    {s:'Dots',v:1},{s:'Dots',v:2},{s:'Dots',v:3},
+                    {s:'Dots',v:5},{s:'Dots',v:5},{s:'Dots',v:5},
+                    {s:'Bams',v:6},{s:'Bams',v:7},{s:'Bams',v:8},
+                    {s:'Chars',v:3},{s:'Chars',v:3},
+                    {s:'Chars',v:7},{s:'Chars',v:9},{s:'Honor',v:'R'}
+                ],
+                correct: [{s:'Honor',v:'R'},{s:'Chars',v:9}],
+                points: 200
+            },
+            {
+                title: "Complex Hand",
+                desc: "Multiple possibilities",
+                goal: "Find the optimal discard",
+                hand: [
+                    {s:'Dots',v:2},{s:'Dots',v:3},{s:'Dots',v:4},
+                    {s:'Dots',v:4},{s:'Dots',v:5},{s:'Dots',v:6},
+                    {s:'Bams',v:3},{s:'Bams',v:4},{s:'Bams',v:5},
+                    {s:'Chars',v:7},{s:'Chars',v:7},
+                    {s:'Chars',v:1},{s:'Bams',v:9},{s:'Honor',v:'G'}
+                ],
+                correct: [{s:'Chars',v:1},{s:'Bams',v:9},{s:'Honor',v:'G'}],
+                points: 250
+            },
+            {
+                title: "Master Challenge",
+                desc: "The ultimate test",
+                goal: "Perfect discard only",
+                hand: [
+                    {s:'Dots',v:1},{s:'Dots',v:1},{s:'Dots',v:2},
+                    {s:'Dots',v:2},{s:'Dots',v:3},{s:'Dots',v:3},
+                    {s:'Bams',v:4},{s:'Bams',v:5},{s:'Bams',v:6},
+                    {s:'Chars',v:8},{s:'Chars',v:8},{s:'Chars',v:8},
+                    {s:'Bams',v:1},{s:'Honor',v:'B'}
+                ],
+                correct: [{s:'Honor',v:'B'}],
+                points: 300
+            }
+        ];
+
+        const Game = {
+            current: 0,
+            score: 0,
+            selected: null,
+            results: [], // 'correct', 'wrong', 'skip'
+            hintUsed: false
+        };
+
+        function init() {
+            renderProgress();
+            loadPuzzle();
+        }
+
+        function renderProgress() {
+            const prog = document.getElementById('progress');
+            prog.innerHTML = '';
+            for (let i = 0; i < PUZZLES.length; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'progress-dot';
+                if (Game.results[i] === 'correct') dot.classList.add('complete');
+                else if (Game.results[i] === 'wrong' || Game.results[i] === 'skip') dot.classList.add('failed');
+                else if (i === Game.current) dot.classList.add('current');
+                prog.appendChild(dot);
+            }
+            document.getElementById('level-display').textContent = `Level ${Game.current + 1}/${PUZZLES.length}`;
+            document.getElementById('score').textContent = Game.score;
+        }
+
+        function loadPuzzle() {
+            if (Game.current >= PUZZLES.length) {
+                endGame();
+                return;
+            }
+
+            const puzzle = PUZZLES[Game.current];
+            Game.selected = null;
+            Game.hintUsed = false;
+
+            document.getElementById('puzzle-title').textContent = puzzle.title;
+            document.getElementById('puzzle-desc').textContent = puzzle.desc;
+            document.getElementById('puzzle-goal').textContent = `Goal: ${puzzle.goal} (${puzzle.points} pts)`;
+
+            document.getElementById('result-box').style.display = 'none';
+            document.getElementById('btn-submit').disabled = true;
+
+            renderHand();
+        }
+
+        function renderHand() {
+            const puzzle = PUZZLES[Game.current];
+            const container = document.getElementById('player-hand');
+            container.innerHTML = '';
+
+            puzzle.hand.forEach((tile, i) => {
+                const el = document.createElement('div');
+                el.className = 'tile';
+                if (Game.selected === i) el.classList.add('selected');
+                el.innerHTML = `<span>${tile.v}</span><span class="suit">${tile.s}</span>`;
+                el.onclick = () => selectTile(i);
+                container.appendChild(el);
+            });
+        }
+
+        function selectTile(i) {
+            Game.selected = Game.selected === i ? null : i;
+            renderHand();
+            document.getElementById('btn-submit').disabled = Game.selected === null;
+        }
+
+        function submitAnswer() {
+            if (Game.selected === null) return;
+
+            const puzzle = PUZZLES[Game.current];
+            const selectedTile = puzzle.hand[Game.selected];
+
+            const isCorrect = puzzle.correct.some(c =>
+                c.s === selectedTile.s && c.v === selectedTile.v
+            );
+
+            const container = document.getElementById('player-hand');
+            const tiles = container.querySelectorAll('.tile');
+
+            if (isCorrect) {
+                tiles[Game.selected].classList.add('correct');
+                const points = Game.hintUsed ? Math.floor(puzzle.points / 2) : puzzle.points;
+                Game.score += points;
+                Game.results[Game.current] = 'correct';
+
+                document.getElementById('result-title').textContent = 'Correct!';
+                document.getElementById('result-text').textContent = `+${points} points${Game.hintUsed ? ' (hint used)' : ''}`;
+                document.getElementById('result-box').classList.remove('wrong');
+            } else {
+                tiles[Game.selected].classList.add('wrong');
+                Game.results[Game.current] = 'wrong';
+
+                // Highlight correct answers
+                puzzle.hand.forEach((t, i) => {
+                    if (puzzle.correct.some(c => c.s === t.s && c.v === t.v)) {
+                        tiles[i].classList.add('correct');
+                    }
+                });
+
+                document.getElementById('result-title').textContent = 'Wrong!';
+                document.getElementById('result-text').textContent = 'The correct tile(s) are highlighted in green.';
+                document.getElementById('result-box').classList.add('wrong');
+            }
+
+            document.getElementById('result-box').style.display = 'block';
+            renderProgress();
+        }
+
+        function showHint() {
+            const puzzle = PUZZLES[Game.current];
+            Game.hintUsed = true;
+
+            // Find tiles that are NOT correct (should keep)
+            const keepCount = puzzle.hand.length - puzzle.correct.length;
+
+            alert(`Hint: You should keep ${keepCount} tiles. The answer is among: ${puzzle.correct.map(c => `${c.v} ${c.s}`).join(' or ')}`);
+        }
+
+        function skipPuzzle() {
+            Game.results[Game.current] = 'skip';
+            Game.current++;
+            renderProgress();
+            loadPuzzle();
+        }
+
+        function nextPuzzle() {
+            Game.current++;
+            renderProgress();
+            loadPuzzle();
+        }
+
+        function endGame() {
+            const correct = Game.results.filter(r => r === 'correct').length;
+
+            document.querySelector('.puzzle-info').innerHTML = `
+                <div class="puzzle-title">Puzzle Complete!</div>
+                <div class="puzzle-desc">You solved ${correct}/${PUZZLES.length} puzzles</div>
+                <div class="puzzle-goal" style="font-size:1.5em;">Final Score: ${Game.score}</div>
+            `;
+
+            document.getElementById('player-hand').innerHTML = '';
+            document.querySelector('.action-area').innerHTML = `
+                <button class="btn btn-submit" onclick="restart()">Play Again</button>
+                <a href="index.html" class="btn btn-skip" style="text-decoration:none;display:inline-block;">Menu</a>
+            `;
+        }
+
+        function restart() {
+            Game.current = 0;
+            Game.score = 0;
+            Game.selected = null;
+            Game.results = [];
+            Game.hintUsed = false;
+
+            document.querySelector('.puzzle-info').innerHTML = `
+                <div class="puzzle-title" id="puzzle-title"></div>
+                <div class="puzzle-desc" id="puzzle-desc"></div>
+                <div class="puzzle-goal" id="puzzle-goal"></div>
+            `;
+            document.querySelector('.action-area').innerHTML = `
+                <button class="btn btn-submit" id="btn-submit" onclick="submitAnswer()" disabled>Submit</button>
+                <button class="btn btn-hint" onclick="showHint()">Hint</button>
+                <button class="btn btn-skip" onclick="skipPuzzle()">Skip</button>
+            `;
+
+            renderProgress();
+            loadPuzzle();
+        }
+
+        init();
+    </script>
+</body>
+</html>
